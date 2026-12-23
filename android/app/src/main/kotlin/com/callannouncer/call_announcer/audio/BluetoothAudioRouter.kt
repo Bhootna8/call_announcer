@@ -1,0 +1,124 @@
+package com.callannouncer.call_announcer.audio
+
+import android.content.Context
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import com.callannouncer.call_announcer.logging.DiagnosticLogger
+
+/**
+ * Modern Bluetooth / headset routing using setCommunicationDevice() (API 31+).
+ * Never calls deprecated startBluetoothSco()/stopBluetoothSco()/setBluetoothScoOn().
+ */
+class BluetoothAudioRouter(
+    context: Context,
+    private val logger: DiagnosticLogger,
+) {
+    private val audioManager =
+        context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+    @Volatile
+    private var activeCommDeviceId: Int? = null
+
+    private val deviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            val activeId = activeCommDeviceId ?: return
+            if (removedDevices.any { it.id == activeId }) {
+                logger.warn("Audio", "Connected headset disconnected mid-session; clearing route")
+                clearRoute()
+            }
+        }
+    }
+
+    init {
+        audioManager?.registerAudioDeviceCallback(
+            deviceCallback,
+            Handler(Looper.getMainLooper()),
+        )
+    }
+
+    /**
+     * Returns the preferred external headset/earbud device if connected.
+     */
+    fun findConnectedHeadset(): AudioDeviceInfo? {
+        val am = audioManager ?: return null
+        val devices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            am.availableCommunicationDevices
+        } else {
+            am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+        }
+
+        val preferredTypes = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(AudioDeviceInfo.TYPE_BLE_HEADSET)
+                add(AudioDeviceInfo.TYPE_HEARING_AID)
+            }
+            add(AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
+            add(AudioDeviceInfo.TYPE_WIRED_HEADSET)
+            add(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+            add(AudioDeviceInfo.TYPE_USB_HEADSET)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(AudioDeviceInfo.TYPE_BLE_SPEAKER)
+            }
+        }
+
+        for (type in preferredTypes) {
+            val match = devices.firstOrNull { it.type == type }
+            if (match != null) return match
+        }
+        return null
+    }
+
+    fun getConnectedHeadsetName(): String? {
+        val device = findConnectedHeadset() ?: return null
+        val productName = device.productName?.toString()?.trim().orEmpty()
+        if (productName.isNotEmpty()) return productName
+        return when (device.type) {
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            -> "Wired headset"
+            AudioDeviceInfo.TYPE_USB_HEADSET -> "USB headset"
+            else -> "Bluetooth headset"
+        }
+    }
+
+    /**
+     * Routes communication audio to a connected headset/earbud if available.
+     * Returns true if an external communication route was activated.
+     */
+    fun routeToHeadsetIfConnected(): Boolean {
+        val am = audioManager ?: return false
+        val device = findConnectedHeadset() ?: return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return true
+        }
+        return try {
+            val ok = am.setCommunicationDevice(device)
+            if (ok) {
+                activeCommDeviceId = device.id
+                logger.info("Audio", "Routed to headset: ${getConnectedHeadsetName()} (type=${device.type})")
+            } else {
+                logger.warn("Audio", "setCommunicationDevice returned false for ${getConnectedHeadsetName()}")
+            }
+            ok
+        } catch (e: SecurityException) {
+            logger.warn("Audio", "Headset route denied: ${e.message}")
+            false
+        }
+    }
+
+    fun clearRoute() {
+        val am = audioManager ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && activeCommDeviceId != null) {
+            try {
+                am.clearCommunicationDevice()
+            } catch (_: Throwable) {
+                // Best-effort restore.
+            }
+        }
+        activeCommDeviceId = null
+    }
+}

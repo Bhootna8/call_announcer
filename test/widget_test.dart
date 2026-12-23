@@ -1,0 +1,166 @@
+import 'package:call_announcer/features/aliases/presentation/providers/aliases_provider.dart';
+import 'package:call_announcer/features/dashboard/presentation/providers/device_environment_provider.dart';
+import 'package:call_announcer/features/diagnostics/presentation/providers/diagnostics_provider.dart';
+import 'package:call_announcer/features/onboarding/presentation/providers/setup_provider.dart';
+import 'package:call_announcer/features/settings/presentation/providers/voice_settings_provider.dart';
+import 'package:call_announcer/generated/call_announcer_api.g.dart';
+import 'package:call_announcer/main.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeAliasesNotifier extends AliasesNotifier {
+  _FakeAliasesNotifier(this._initial);
+
+  final List<AliasRecord> _initial;
+
+  @override
+  Future<List<AliasRecord>> build() async => _initial;
+}
+
+class _FakeSetupHealthNotifier extends SetupHealthNotifier {
+  _FakeSetupHealthNotifier(this._initial);
+
+  final PermissionHealth _initial;
+
+  @override
+  Future<PermissionHealth> build() async => _initial;
+}
+
+class _FakeDiagnosticsLogsNotifier extends DiagnosticsLogsNotifier {
+  _FakeDiagnosticsLogsNotifier(this._initial);
+
+  final List<DiagnosticLogEntry> _initial;
+
+  @override
+  Future<List<DiagnosticLogEntry>> build() async => _initial;
+}
+
+class _FakeVoiceSettingsNotifier extends VoiceSettingsNotifier {
+  _FakeVoiceSettingsNotifier(this._initial);
+
+  final VoiceSettings _initial;
+
+  @override
+  Future<VoiceSettings> build() async => _initial;
+}
+
+void main() {
+  testWidgets('All 5 Phase 3 tabs render cleanly', (tester) async {
+    final fakeEnv = DeviceEnvironment(
+      manufacturer: 'motorola',
+      model: 'moto g64 5G',
+      androidRelease: '15',
+      sdkInt: 35,
+      supportedAbis: const ['arm64-v8a'],
+      packageName: 'com.callannouncer.call_announcer.sideload',
+      defaultDialerPackage: 'com.google.android.dialer',
+      ttsEngines: const ['com.google.android.tts'],
+    );
+    final fakeAliases = [
+      AliasRecord(
+        id: 1,
+        displayName: 'Mom',
+        spokenAlias: 'Mom calling',
+        rawPhoneNumber: '9876543210',
+        normalizedE164: '+919876543210',
+        lastTenDigits: '9876543210',
+        voipDisplayName: 'mom',
+        isEnabled: true,
+        isVip: true,
+        updatedAtMs: 0,
+      ),
+    ];
+    final fakeHealth = PermissionHealth(
+      callScreeningRoleHeld: false,
+      notificationListenerEnabled: false,
+      readPhoneStateGranted: true,
+      postNotificationsGranted: true,
+      recordAudioGranted: false,
+      answerPhoneCallsGranted: false,
+      ignoringBatteryOptimizations: true,
+      dndPolicyGranted: false,
+      telephonyMonitorActive: true,
+      sdkInt: 35,
+    );
+    final fakeLogs = [
+      DiagnosticLogEntry(
+        id: 1,
+        timestampMs: 1734860000000,
+        sessionId: 'abc12345',
+        tag: 'Alias',
+        level: 'INFO',
+        message: 'MATCH strategy=exact_e164 -> "Mom calling"',
+      ),
+    ];
+    final fakeVoiceSettings = VoiceSettings(
+      isMasterEnabled: true,
+      ttsLanguageTag: 'en-IN',
+      ttsSpeechRate: 1.0,
+      respectSilentMode: true,
+      allowVipInSilent: false,
+      duckRingtoneEnabled: true,
+      bluetoothOnly: false,
+      maxAnnounceLoops: 2,
+      voipEnabled: false,
+      kwsListenWindowMs: 4000,
+      kwsSensitivity: 'balanced',
+    );
+    final fakeVoiceStatus = VoiceEngineStatus(
+      ready: true,
+      enginePackage: 'com.google.android.tts',
+      availableLanguages: const ['en-IN', 'en-US'],
+      missingSelectedLanguage: false,
+      connectedHeadsetName: null,
+      ringerMode: 'normal',
+      pendingAudioRestore: false,
+      handsFreeModeRunning: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deviceEnvironmentProvider.overrideWith((ref) async => fakeEnv),
+          aliasesProvider.overrideWith(() => _FakeAliasesNotifier(fakeAliases)),
+          setupHealthProvider.overrideWith(
+            () => _FakeSetupHealthNotifier(fakeHealth),
+          ),
+          diagnosticsLogsProvider.overrideWith(
+            () => _FakeDiagnosticsLogsNotifier(fakeLogs),
+          ),
+          voiceSettingsProvider.overrideWith(
+            () => _FakeVoiceSettingsNotifier(fakeVoiceSettings),
+          ),
+          voiceEngineStatusProvider.overrideWith(
+            (ref) async => fakeVoiceStatus,
+          ),
+        ],
+        child: const CallAnnouncerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Call detection ready'), findsOneWidget);
+
+    await tester.tap(find.text('Callers'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mom'), findsOneWidget);
+
+    await tester.tap(find.text('Voice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hear Voice'), findsOneWidget);
+    expect(find.text('Voice Commands (Offline English)'), findsOneWidget);
+
+    await tester.tap(find.text('Setup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Identify unknown callers'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Mute ringtone while speaking'),
+      200,
+    );
+    expect(find.text('Mute ringtone while speaking'), findsOneWidget);
+
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('MATCH strategy=exact_e164 -> "Mom calling"'), findsOneWidget);
+  });
+}

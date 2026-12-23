@@ -1,0 +1,241 @@
+package com.callannouncer.call_announcer.audio
+
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import com.callannouncer.call_announcer.data.AudioSnapshot
+import com.callannouncer.call_announcer.data.AudioSnapshotStore
+import com.callannouncer.call_announcer.logging.DiagnosticLogger
+
+/**
+ * Manages ringtone ducking/muting, audio focus, Bluetooth routing, and
+ * crash-safe volume restoration (ADR-007).
+ */
+class AudioController(
+    context: Context,
+    private val snapshotStore: AudioSnapshotStore,
+    val bluetoothRouter: BluetoothAudioRouter,
+    private val logger: DiagnosticLogger,
+) {
+    private val appContext = context.applicationContext
+    private val audioManager =
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val notificationManager =
+        appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+
+    @Volatile
+    private var activeFocusRequest: AudioFocusRequest? = null
+
+    fun getRingerMode(): DeviceRingerMode {
+        return when (audioManager?.ringerMode) {
+            AudioManager.RINGER_MODE_VIBRATE -> DeviceRingerMode.VIBRATE
+            AudioManager.RINGER_MODE_SILENT -> DeviceRingerMode.SILENT
+            else -> DeviceRingerMode.NORMAL
+        }
+    }
+
+    fun hasDndAccess(): Boolean {
+        return notificationManager?.isNotificationPolicyAccessGranted == true
+    }
+
+    fun hasPendingRestore(): Boolean = snapshotStore.load() != null
+
+    /**
+     * Builds TTS AudioAttributes intentionally decoupled from STREAM_RING so
+     * muting/ducking the ringtone never silences the spoken announcement (B2).
+     */
+    fun buildTtsAudioAttributes(useHeadsetRoute: Boolean): AudioAttributes {
+        val usage = if (useHeadsetRoute) {
+            AudioAttributes.USAGE_VOICE_COMMUNICATION
+        } else {
+            AudioAttributes.USAGE_MEDIA
+        }
+        return AudioAttributes.Builder()
+            .setUsage(usage)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+    }
+
+    /**
+     * Requests transient ducking focus so background music lowers cleanly.
+     * Logs failure explicitly (Android 17+ silent audio hardening check).
+     */
+    fun requestAnnouncementFocus(attributes: AudioAttributes): Boolean {
+        val am = audioManager ?: return false
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener { /* short transient announcement */ }
+            .build()
+        val result = am.requestAudioFocus(request)
+        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            activeFocusRequest = request
+            return true
+        }
+        logger.warn("Audio", "requestAudioFocus returned $result (AUDIOFOCUS_REQUEST_FAILED?)")
+        return false
+    }
+
+    /**
+     * Persists the current STREAM_RING level synchronously before lowering it.
+     * Returns true if the ringtone was ducked/muted.
+     */
+    fun duckRingtoneIfPermitted(sessionId: String): Boolean {
+        val am = audioManager ?: return false
+        if (getRingerMode() != DeviceRingerMode.NORMAL) {
+            return false
+        }
+
+        val currentVol = am.getStreamVolume(AudioManager.STREAM_RING)
+        val wasMuted = am.isStreamMute(AudioManager.STREAM_RING)
+        if (currentVol <= 0 || wasMuted) {
+            return false
+        }
+
+        // Guardrail B3: API 24+ throws SecurityException if muting STREAM_RING without DND access.
+        if (!hasDndAccess()) {
+            logger.warn(
+                "Audio",
+                "ERR_DND_DENIED: Cannot mute ringtone without DND access; speaking over ringtone",
+                sessionId,
+            )
+            return false
+        }
+
+        // Guardrail B1 / ADR-007: Persist synchronously BEFORE changing volume.
+        val snapshotSaved = snapshotStore.save(
+            AudioSnapshot(
+                originalRingVolume = currentVol,
+                duckedRingVolume = 0,
+                wasMuted = false,
+                capturedAtMs = System.currentTimeMillis(),
+            ),
+        )
+        if (!snapshotSaved) {
+            logger.warn("Audio", "Failed to persist AudioSnapshot; skipping ringtone mute", sessionId)
+            return false
+        }
+
+        return try {
+            am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
+            val afterVol = am.getStreamVolume(AudioManager.STREAM_RING)
+            val snapshot = snapshotStore.load()
+            if (snapshot != null) {
+                snapshotStore.save(snapshot.copy(duckedRingVolume = afterVol))
+            }
+            logger.info("Audio", "Ducked STREAM_RING $currentVol -> $afterVol", sessionId)
+            true
+        } catch (e: SecurityException) {
+            snapshotStore.clear()
+            logger.warn("Audio", "ERR_DND_DENIED: adjustStreamVolume blocked (${e.message})", sessionId)
+            false
+        }
+    }
+
+    /**
+     * Silences the ringer for the remainder of the current ringing call.
+     * Persists snapshot first so IDLE/OFFHOOK/startup recovery always restores volume.
+     */
+    fun silenceRingerForCurrentCall(sessionId: String): Boolean {
+        val am = audioManager ?: return false
+        val ringerMode = getRingerMode()
+        if (ringerMode != DeviceRingerMode.NORMAL) {
+            logger.info("Audio", "Ringer already ${ringerMode.wireValue}; silencing loops only", sessionId)
+            return true
+        }
+        val currentVol = am.getStreamVolume(AudioManager.STREAM_RING)
+        if (currentVol <= 0 || am.isStreamMute(AudioManager.STREAM_RING)) {
+            logger.info("Audio", "STREAM_RING already muted/0; silencing loops only", sessionId)
+            return true
+        }
+        // Re-uses existing snapshot if already ducked by TTS so original volume is never lost!
+        if (snapshotStore.load() != null) {
+            return try {
+                am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
+                true
+            } catch (e: SecurityException) {
+                logger.warn("Audio", "ERR_DND_DENIED during silence: ${e.message}", sessionId)
+                false
+            }
+        }
+        return duckRingtoneIfPermitted(sessionId)
+    }
+
+    /**
+     * Always safe to call multiple times (finally, IDLE, app startup, manual restore).
+     * Respects user override if they adjusted ring volume after ducking (B12).
+     */
+    fun restoreAll(reason: String, sessionId: String? = null, force: Boolean = false) {
+        val am = audioManager
+        val snapshot = snapshotStore.load()
+        if (snapshot != null && am != null) {
+            try {
+                val currentVol = am.getStreamVolume(AudioManager.STREAM_RING)
+                val currentlyMuted = am.isStreamMute(AudioManager.STREAM_RING)
+                val userChangedManually =
+                    !force && !currentlyMuted && currentVol != snapshot.duckedRingVolume && currentVol > 0
+
+                if (userChangedManually) {
+                    logger.info(
+                        "Audio",
+                        "Skipped ring restore ($reason): user moved volume to $currentVol",
+                        sessionId,
+                    )
+                } else if (hasDndAccess() || !currentlyMuted) {
+                    if (currentlyMuted && !snapshot.wasMuted) {
+                        am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0)
+                    }
+                    if (snapshot.originalRingVolume > 0) {
+                        am.setStreamVolume(AudioManager.STREAM_RING, snapshot.originalRingVolume, 0)
+                    }
+                    logger.info(
+                        "Audio",
+                        "AUDIO_RESTORED ($reason) STREAM_RING -> ${snapshot.originalRingVolume}",
+                        sessionId,
+                    )
+                } else {
+                    logger.warn(
+                        "Audio",
+                        "Cannot restore muted STREAM_RING ($reason): DND access missing",
+                        sessionId,
+                    )
+                }
+            } catch (e: SecurityException) {
+                logger.warn("Audio", "Restore blocked ($reason): ${e.message}", sessionId)
+            } finally {
+                snapshotStore.clear()
+            }
+        } else if (snapshot != null) {
+            snapshotStore.clear()
+        }
+
+        releaseFocusAndRouteOnly()
+    }
+
+    /** Clears headset routing and abandons audio focus without un-muting ringtone. */
+    fun releaseFocusAndRouteOnly() {
+        bluetoothRouter.clearRoute()
+        val am = audioManager
+        val focus = activeFocusRequest
+        activeFocusRequest = null
+        if (focus != null && am != null) {
+            try {
+                am.abandonAudioFocusRequest(focus)
+            } catch (_: Throwable) {
+                // Best effort.
+            }
+        }
+    }
+
+    /**
+     * Called on Application.onCreate() to recover if a previous process kill left
+     * the phone muted (ADR-007).
+     */
+    fun recoverIfStaleOnStartup() {
+        if (snapshotStore.load() != null) {
+            logger.warn("Audio", "Detected leftover AudioSnapshot on startup -> recovering volume")
+            restoreAll(reason = "startup_crash_recovery", force = true)
+        }
+    }
+}

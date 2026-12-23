@@ -1,0 +1,283 @@
+package com.callannouncer.call_announcer.pipeline
+
+import com.callannouncer.call_announcer.actions.CallActionExecutor
+import com.callannouncer.call_announcer.audio.AnnounceDecision
+import com.callannouncer.call_announcer.audio.AnnouncePolicy
+import com.callannouncer.call_announcer.audio.AudioController
+import com.callannouncer.call_announcer.data.SettingsRepository
+import com.callannouncer.call_announcer.logging.DiagnosticLogger
+import com.callannouncer.call_announcer.speech.KwsListenOutcome
+import com.callannouncer.call_announcer.speech.SherpaOnnxKwsEngine
+import com.callannouncer.call_announcer.speech.TtsEngine
+import com.callannouncer.call_announcer.telephony.NotificationCallActions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Full half-duplex call pipeline:
+ * snapshot -> duck -> settle -> BT route -> TTS -> 250ms echo cooldown -> KWS
+ * -> CallActionExecutor (Answer / Silence / Reject) -> repeat up to maxLoops -> ALWAYS restore.
+ */
+class AnnouncementCoordinator(
+    private val settingsRepository: SettingsRepository,
+    private val audioController: AudioController,
+    private val ttsEngine: TtsEngine,
+    private val kwsEngine: SherpaOnnxKwsEngine,
+    private val callActionExecutor: CallActionExecutor,
+    private val logger: DiagnosticLogger,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sessionMutex = Mutex()
+
+    @Volatile
+    private var activeJob: Job? = null
+
+    fun cancelActive(reason: String) {
+        activeJob?.cancel()
+        activeJob = null
+        ttsEngine.stop()
+        audioController.restoreAll(reason = reason)
+    }
+
+    fun announceForIncomingCall(
+        sessionId: String,
+        spokenText: String,
+        isCallerEnabled: Boolean,
+        isVip: Boolean,
+        isVoip: Boolean,
+        isOffhook: Boolean,
+        isSimulated: Boolean,
+        actionsProvider: () -> NotificationCallActions?,
+    ) {
+        activeJob?.cancel()
+        activeJob = scope.launch {
+            val settings = settingsRepository.get()
+            val hasHeadset = audioController.bluetoothRouter.findConnectedHeadset() != null
+            val ringerMode = audioController.getRingerMode()
+
+            val decision = AnnouncePolicy.evaluate(
+                settings = settings,
+                ringerMode = ringerMode,
+                isCallerEnabled = isCallerEnabled,
+                isVip = isVip,
+                isVoip = isVoip,
+                hasHeadset = hasHeadset,
+                isOffhook = isOffhook,
+            )
+            if (decision is AnnounceDecision.Skip) {
+                logger.info("Pipeline", "ANNOUNCE_SKIPPED: ${decision.reason}", sessionId)
+                return@launch
+            }
+
+            val maxLoops = if (isSimulated) 1 else settings.maxAnnounceLoops.coerceIn(1, 3)
+            runCallLoop(
+                sessionId = sessionId,
+                spokenText = spokenText,
+                languageTag = settings.ttsLanguageTag,
+                speechRate = settings.ttsSpeechRate,
+                duckRingtone = settings.duckRingtoneEnabled,
+                useHeadsetIfAvailable = hasHeadset,
+                listenWindowMs = settings.kwsListenWindowMs,
+                kwsSensitivity = settings.kwsSensitivity,
+                maxLoops = maxLoops,
+                isVoip = isVoip,
+                isSimulated = isSimulated,
+                actionsProvider = actionsProvider,
+            )
+        }
+    }
+
+    suspend fun previewVoice(spokenText: String, testRingtoneDuck: Boolean) {
+        val settings = settingsRepository.get()
+        val hasHeadset = audioController.bluetoothRouter.findConnectedHeadset() != null
+        runSinglePass(
+            sessionId = "preview",
+            spokenText = spokenText,
+            languageTag = settings.ttsLanguageTag,
+            speechRate = settings.ttsSpeechRate,
+            duckRingtone = testRingtoneDuck,
+            useHeadsetIfAvailable = hasHeadset,
+            listenWindowMs = 0,
+            kwsSensitivity = settings.kwsSensitivity,
+            restoreAtEnd = true,
+        )
+    }
+
+    suspend fun testVoiceCommand(windowMs: Int, sensitivity: String): KwsListenOutcome {
+        val hasHeadset = audioController.bluetoothRouter.findConnectedHeadset() != null
+        return sessionMutex.withLock {
+            val routed = if (hasHeadset) {
+                audioController.bluetoothRouter.routeToHeadsetIfConnected()
+            } else {
+                false
+            }
+            try {
+                if (routed) delay(BT_SETTLE_DELAY_MS)
+                kwsEngine.listenOnce(
+                    windowMs = windowMs,
+                    sensitivityKey = sensitivity,
+                    sessionId = "kws-test",
+                    useHeadsetMic = routed,
+                    enableEchoCanceler = false,
+                )
+            } finally {
+                withContext(NonCancellable) {
+                    audioController.bluetoothRouter.clearRoute()
+                }
+            }
+        }
+    }
+
+    suspend fun runEchoLoopTest(): KwsListenOutcome {
+        val settings = settingsRepository.get()
+        val hasHeadset = audioController.bluetoothRouter.findConnectedHeadset() != null
+        return runSinglePass(
+            sessionId = "echo-test",
+            spokenText = "Pick up, answer, silence, reject",
+            languageTag = settings.ttsLanguageTag,
+            speechRate = settings.ttsSpeechRate,
+            duckRingtone = false,
+            useHeadsetIfAvailable = hasHeadset,
+            listenWindowMs = 4_000,
+            kwsSensitivity = settings.kwsSensitivity,
+            restoreAtEnd = true,
+        ) ?: KwsListenOutcome.Cancelled
+    }
+
+    private suspend fun runCallLoop(
+        sessionId: String,
+        spokenText: String,
+        languageTag: String,
+        speechRate: Double,
+        duckRingtone: Boolean,
+        useHeadsetIfAvailable: Boolean,
+        listenWindowMs: Int,
+        kwsSensitivity: String,
+        maxLoops: Int,
+        isVoip: Boolean,
+        isSimulated: Boolean,
+        actionsProvider: () -> NotificationCallActions?,
+    ) {
+        var keepRingMuted = false
+        try {
+            for (loopIndex in 1..maxLoops) {
+                coroutineContext.ensureActive()
+                val outcome = runSinglePass(
+                    sessionId = sessionId,
+                    spokenText = spokenText,
+                    languageTag = languageTag,
+                    speechRate = speechRate,
+                    duckRingtone = duckRingtone,
+                    useHeadsetIfAvailable = useHeadsetIfAvailable,
+                    listenWindowMs = listenWindowMs,
+                    kwsSensitivity = kwsSensitivity,
+                    restoreAtEnd = false,
+                )
+
+                if (outcome is KwsListenOutcome.Detected) {
+                    val result = callActionExecutor.execute(
+                        command = outcome.command,
+                        isVoip = isVoip,
+                        notificationActions = actionsProvider(),
+                        sessionId = sessionId,
+                        isSimulated = isSimulated,
+                    )
+                    keepRingMuted = result.keepRingMutedUntilIdle
+                    return
+                }
+
+                if (outcome is KwsListenOutcome.Cancelled) {
+                    return
+                }
+
+                if (loopIndex < maxLoops) {
+                    // Briefly let the phone ring between retry announcements.
+                    audioController.restoreAll(reason = "between_loops", sessionId = sessionId)
+                    delay(BETWEEN_LOOPS_RING_MS)
+                }
+            }
+        } finally {
+            withContext(NonCancellable) {
+                if (keepRingMuted) {
+                    // Clear headset/focus only; IDLE will restore ringtone volume.
+                    audioController.releaseFocusAndRouteOnly()
+                } else {
+                    audioController.restoreAll(reason = "call_loop_complete", sessionId = sessionId)
+                }
+            }
+        }
+    }
+
+    private suspend fun runSinglePass(
+        sessionId: String,
+        spokenText: String,
+        languageTag: String,
+        speechRate: Double,
+        duckRingtone: Boolean,
+        useHeadsetIfAvailable: Boolean,
+        listenWindowMs: Int,
+        kwsSensitivity: String,
+        restoreAtEnd: Boolean,
+    ): KwsListenOutcome? = sessionMutex.withLock {
+        var didDuck = false
+        try {
+            if (duckRingtone) {
+                didDuck = audioController.duckRingtoneIfPermitted(sessionId)
+            }
+            val routedHeadset = if (useHeadsetIfAvailable) {
+                audioController.bluetoothRouter.routeToHeadsetIfConnected()
+            } else {
+                false
+            }
+            val attrs = audioController.buildTtsAudioAttributes(useHeadsetRoute = routedHeadset)
+            audioController.requestAnnouncementFocus(attrs)
+
+            delay(if (routedHeadset) BT_SETTLE_DELAY_MS else SPEAKER_SETTLE_DELAY_MS)
+
+            ttsEngine.speakAndAwait(
+                rawText = spokenText,
+                languageTag = languageTag,
+                speechRate = speechRate,
+                audioAttributes = attrs,
+                sessionId = sessionId,
+            )
+
+            if (listenWindowMs > 0) {
+                delay(ECHO_COOLDOWN_DELAY_MS)
+                return@withLock kwsEngine.listenOnce(
+                    windowMs = listenWindowMs,
+                    sensitivityKey = kwsSensitivity,
+                    sessionId = sessionId,
+                    useHeadsetMic = routedHeadset,
+                    enableEchoCanceler = !routedHeadset,
+                )
+            }
+            return@withLock null
+        } finally {
+            if (restoreAtEnd) {
+                withContext(NonCancellable) {
+                    if (didDuck) delay(RESTORE_TAIL_DELAY_MS)
+                    audioController.restoreAll(reason = "announce_complete", sessionId = sessionId)
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val SPEAKER_SETTLE_DELAY_MS = 150L
+        private const val BT_SETTLE_DELAY_MS = 450L
+        private const val ECHO_COOLDOWN_DELAY_MS = 250L
+        private const val BETWEEN_LOOPS_RING_MS = 1_500L
+        private const val RESTORE_TAIL_DELAY_MS = 120L
+    }
+}
