@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.devtools.ksp")
@@ -16,13 +19,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.callannouncer.call_announcer"
+        applicationId = "com.nks.echocall"
         // Android 10 (API 29) is required for RoleManager.ROLE_CALL_SCREENING.
         minSdk = 29
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["appName"] = "Call Announcer"
+        manifestPlaceholders["appName"] = "EchoCall"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -33,11 +36,11 @@ android {
         create("sideload") {
             dimension = "distribution"
             applicationIdSuffix = ".sideload"
-            manifestPlaceholders["appName"] = "Call Announcer (Dev)"
+            manifestPlaceholders["appName"] = "EchoCall"
         }
         create("playStore") {
             dimension = "distribution"
-            manifestPlaceholders["appName"] = "Call Announcer"
+            manifestPlaceholders["appName"] = "EchoCall"
         }
     }
 
@@ -46,11 +49,39 @@ android {
         noCompress += listOf("onnx", "model", "txt")
     }
 
+    val keystoreProperties = Properties()
+    val keystorePropertiesFile = rootProject.file("key.properties")
+    val hasReleaseKeystore = keystorePropertiesFile.exists()
+    if (hasReleaseKeystore) {
+        FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Uses android/key.properties when present (Play Store upload keystore).
+            // Falls back to debug keys only for local sideload testing.
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

@@ -269,6 +269,67 @@ class AliasRecord {
   }
 }
 
+/// Paginated slice of saved callers returned directly by Room SQLite.
+class AliasPage {
+  AliasPage({
+    required this.items,
+    required this.totalCount,
+    required this.offset,
+    required this.hasMore,
+  });
+
+  List<AliasRecord> items;
+
+  int totalCount;
+
+  int offset;
+
+  bool hasMore;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      items,
+      totalCount,
+      offset,
+      hasMore,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static AliasPage decode(Object result) {
+    result as List<Object?>;
+    return AliasPage(
+      items: (result[0]! as List<Object?>).cast<AliasRecord>(),
+      totalCount: result[1]! as int,
+      offset: result[2]! as int,
+      hasMore: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! AliasPage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(items, other.items) && _deepEquals(totalCount, other.totalCount) && _deepEquals(offset, other.offset) && _deepEquals(hasMore, other.hasMore);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'AliasPage(items: $items, totalCount: $totalCount, offset: $offset, hasMore: $hasMore)';
+  }
+}
+
 /// Input payload for creating or updating an alias rule.
 class AliasInput {
   AliasInput({
@@ -892,29 +953,32 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is AliasRecord) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
-    }    else if (value is AliasInput) {
+    }    else if (value is AliasPage) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    }    else if (value is PickedContact) {
+    }    else if (value is AliasInput) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    }    else if (value is AliasLookupResult) {
+    }    else if (value is PickedContact) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    }    else if (value is PermissionHealth) {
+    }    else if (value is AliasLookupResult) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    }    else if (value is DiagnosticLogEntry) {
+    }    else if (value is PermissionHealth) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    }    else if (value is VoiceSettings) {
+    }    else if (value is DiagnosticLogEntry) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    }    else if (value is VoiceEngineStatus) {
+    }    else if (value is VoiceSettings) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    }    else if (value is VoiceCommandTestResult) {
+    }    else if (value is VoiceEngineStatus) {
       buffer.putUint8(138);
+      writeValue(buffer, value.encode());
+    }    else if (value is VoiceCommandTestResult) {
+      buffer.putUint8(139);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -929,20 +993,22 @@ class _PigeonCodec extends StandardMessageCodec {
       case 130:
         return AliasRecord.decode(readValue(buffer)!);
       case 131:
-        return AliasInput.decode(readValue(buffer)!);
+        return AliasPage.decode(readValue(buffer)!);
       case 132:
-        return PickedContact.decode(readValue(buffer)!);
+        return AliasInput.decode(readValue(buffer)!);
       case 133:
-        return AliasLookupResult.decode(readValue(buffer)!);
+        return PickedContact.decode(readValue(buffer)!);
       case 134:
-        return PermissionHealth.decode(readValue(buffer)!);
+        return AliasLookupResult.decode(readValue(buffer)!);
       case 135:
-        return DiagnosticLogEntry.decode(readValue(buffer)!);
+        return PermissionHealth.decode(readValue(buffer)!);
       case 136:
-        return VoiceSettings.decode(readValue(buffer)!);
+        return DiagnosticLogEntry.decode(readValue(buffer)!);
       case 137:
-        return VoiceEngineStatus.decode(readValue(buffer)!);
+        return VoiceSettings.decode(readValue(buffer)!);
       case 138:
+        return VoiceEngineStatus.decode(readValue(buffer)!);
+      case 139:
         return VoiceCommandTestResult.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -1019,6 +1085,24 @@ class AliasHostApi {
     )
     ;
     return (pigeonVar_replyValue! as List<Object?>).cast<AliasRecord>();
+  }
+
+  Future<AliasPage> listAliasesPage(String query, int limit, int offset) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.call_announcer.AliasHostApi.listAliasesPage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[query, limit, offset]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as AliasPage;
   }
 
   Future<AliasRecord> upsertAlias(AliasInput input) async {

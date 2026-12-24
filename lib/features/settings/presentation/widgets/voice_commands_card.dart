@@ -1,8 +1,12 @@
+import 'package:call_announcer/core/router/app_router.dart';
+import 'package:call_announcer/features/onboarding/presentation/providers/setup_provider.dart';
 import 'package:call_announcer/features/settings/presentation/providers/voice_settings_provider.dart';
 import 'package:call_announcer/generated/call_announcer_api.g.dart';
+import 'package:call_announcer/shared/widgets/app_troubleshoot_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class VoiceCommandsCard extends ConsumerStatefulWidget {
   const VoiceCommandsCard({
@@ -21,15 +25,14 @@ class VoiceCommandsCard extends ConsumerStatefulWidget {
 }
 
 class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
-  String? _activeTest;
+  bool _isListening = false;
   VoiceCommandTestResult? _lastResult;
-
-  bool get _isBusy => _activeTest != null;
+  String? _handsFreeError;
 
   Future<void> _runMicTest() async {
-    if (_isBusy) return;
+    if (_isListening) return;
     setState(() {
-      _activeTest = 'mic';
+      _isListening = true;
       _lastResult = null;
     });
     try {
@@ -41,24 +44,71 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
           );
       if (mounted) setState(() => _lastResult = result);
     } finally {
-      if (mounted) setState(() => _activeTest = null);
+      if (mounted) setState(() => _isListening = false);
     }
   }
 
-  Future<void> _runEchoTest() async {
-    if (_isBusy) return;
-    setState(() {
-      _activeTest = 'echo';
-      _lastResult = null;
-    });
+  Future<void> _toggleHandsFree(bool enabled) async {
+    setState(() => _handsFreeError = null);
     try {
-      final result = await ref
+      await ref
           .read(voiceSettingsProvider.notifier)
-          .runEchoLoopTest();
-      if (mounted) setState(() => _lastResult = result);
-    } finally {
-      if (mounted) setState(() => _activeTest = null);
+          .setHandsFreeModeEnabled(enabled);
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _handsFreeError = e.message ?? 'Allow Microphone in Setup first.',
+      );
     }
+  }
+
+  Widget _buildResultBanner(
+    BuildContext context,
+    VoiceCommandTestResult result,
+    String? headsetName,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    if (result.status == 'detected') {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colorScheme.primaryContainer.withAlpha(180),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          'Heard "${result.command}"',
+          style: textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      );
+    }
+    if (result.status == 'timeout') {
+      return AppTroubleshootBanner(
+        title: 'No command heard',
+        tips: [
+          'Say "Pick up", "Silence", or "Reject" clearly right after tapping.',
+          if (widget.settings.kwsSensitivity == 'strict')
+            'Strict mode is hard to trigger — try Balanced or Sensitive.',
+          if (headsetName != null)
+            'Some Bluetooth earbuds cut quiet words. Try testing with Bluetooth off.',
+        ],
+      );
+    }
+    final isPermission = result.detail.toLowerCase().contains('permission');
+    return AppTroubleshootBanner(
+      isError: true,
+      icon: Icons.mic_off_outlined,
+      title: isPermission ? 'Microphone access needed' : 'Microphone unavailable',
+      tips: isPermission
+          ? const ['Allow Microphone in Setup so EchoCall can hear commands.']
+          : [
+              result.detail,
+              'Check Android\'s quick-settings Microphone access toggle.',
+              'Close other apps using the mic (recorder, call, or assistant).',
+            ],
+      actionLabel: isPermission ? 'Open Setup' : null,
+      onAction: isPermission ? () => context.go(AppRoutes.setup) : null,
+    );
   }
 
   @override
@@ -68,6 +118,7 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
     final handsFreeRunning =
         widget.statusAsync.value?.handsFreeModeRunning ?? false;
     final headsetName = widget.statusAsync.value?.connectedHeadsetName;
+    final micGranted = ref.watch(setupHealthProvider).value?.recordAudioGranted ?? true;
     final result = _lastResult;
 
     return Card(
@@ -82,7 +133,7 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Voice Commands (Offline English)',
+                    'Voice Commands',
                     style: textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -92,47 +143,44 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Say "Pick up", "Answer", "Silence", "Mute", or "Reject" right after the name is announced.',
+              'Say "Pick up", "Silence", or "Reject" after a name is announced.',
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              headsetName != null
-                  ? 'Mic source: $headsetName (recommended)'
-                  : 'Mic source: Phone mic (earbuds work best beyond 1m)',
-              style: textTheme.labelSmall?.copyWith(
-                color: headsetName != null
-                    ? colorScheme.primary
-                    : colorScheme.onSurfaceVariant,
+            if (headsetName != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Using $headsetName mic',
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
+            ],
+            const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Hands-free mode'),
               subtitle: const Text(
-                'Keeps voice commands allowed during background calls on Android 14–15.',
+                'Keeps voice commands ready while the screen is off.',
               ),
               value: handsFreeRunning,
-              onChanged: (v) async {
-                try {
-                  await ref
-                      .read(voiceSettingsProvider.notifier)
-                      .setHandsFreeModeEnabled(v);
-                } on PlatformException catch (e) {
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        e.message ?? 'Allow Microphone in Setup first.',
-                      ),
-                    ),
-                  );
-                }
-              },
+              onChanged: _toggleHandsFree,
             ),
+            if (!micGranted || _handsFreeError != null) ...[
+              const SizedBox(height: 8),
+              AppTroubleshootBanner(
+                isError: true,
+                icon: Icons.mic_off_outlined,
+                title: 'Microphone access needed',
+                tips: [
+                  _handsFreeError ??
+                      'Allow Microphone in Setup to use voice commands and hands-free mode.',
+                ],
+                actionLabel: 'Open Setup',
+                onAction: () => context.go(AppRoutes.setup),
+              ),
+            ],
             const SizedBox(height: 8),
             Text('Sensitivity', style: textTheme.labelLarge),
             const SizedBox(height: 8),
@@ -154,77 +202,34 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Listen window (${(widget.settings.kwsListenWindowMs / 1000).round()}s)',
+              'Listen time (${(widget.settings.kwsListenWindowMs / 1000).round()}s)',
               style: textTheme.labelLarge,
             ),
             Slider(
-              value: widget.settings.kwsListenWindowMs.clamp(3000, 6000).toDouble(),
+              value: widget.settings.kwsListenWindowMs
+                  .clamp(3000, 8000)
+                  .toDouble(),
               min: 3000,
-              max: 6000,
-              divisions: 3,
+              max: 8000,
+              divisions: 5,
               label: '${(widget.settings.kwsListenWindowMs / 1000).round()}s',
               onChanged: (v) => widget.onSave(_withKws(windowMs: v.round())),
             ),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _isBusy ? null : _runMicTest,
-                    icon: _activeTest == 'mic'
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.mic_rounded, size: 18),
-                    label: Text(
-                      _activeTest == 'mic' ? 'Listening...' : 'Try Command',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isBusy ? null : _runEchoTest,
-                    icon: _activeTest == 'echo'
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.graphic_eq_rounded, size: 18),
-                    label: Text(
-                      _activeTest == 'echo' ? 'Wait...' : 'Echo Test',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Echo Test plays commands out loud, then listens 4s. Stay quiet to confirm it does not trigger itself.',
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+            OutlinedButton.icon(
+              onPressed: _isListening ? null : _runMicTest,
+              icon: _isListening
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.mic_rounded, size: 18),
+              label: Text(_isListening ? 'Listening...' : 'Try Command'),
             ),
             if (result != null) ...[
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: result.status == 'detected'
-                      ? colorScheme.primaryContainer.withAlpha(170)
-                      : colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${result.detail} (level: ${result.peakRms.toStringAsFixed(3)})',
-                  style: textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              _buildResultBanner(context, result, headsetName),
             ],
           ],
         ),

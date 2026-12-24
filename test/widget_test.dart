@@ -11,10 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 class _FakeAliasesNotifier extends AliasesNotifier {
   _FakeAliasesNotifier(this._initial);
 
-  final List<AliasRecord> _initial;
+  final AliasListState _initial;
 
   @override
-  Future<List<AliasRecord>> build() async => _initial;
+  Future<AliasListState> build() async => _initial;
 }
 
 class _FakeSetupHealthNotifier extends SetupHealthNotifier {
@@ -45,7 +45,7 @@ class _FakeVoiceSettingsNotifier extends VoiceSettingsNotifier {
 }
 
 void main() {
-  testWidgets('All 5 Phase 3 tabs render cleanly', (tester) async {
+  testWidgets('All 4 tabs and Diagnostics route render cleanly', (tester) async {
     final fakeEnv = DeviceEnvironment(
       manufacturer: 'motorola',
       model: 'moto g64 5G',
@@ -56,20 +56,25 @@ void main() {
       defaultDialerPackage: 'com.google.android.dialer',
       ttsEngines: const ['com.google.android.tts'],
     );
-    final fakeAliases = [
-      AliasRecord(
-        id: 1,
-        displayName: 'Mom',
-        spokenAlias: 'Mom calling',
-        rawPhoneNumber: '9876543210',
-        normalizedE164: '+919876543210',
-        lastTenDigits: '9876543210',
-        voipDisplayName: 'mom',
-        isEnabled: true,
-        isVip: true,
-        updatedAtMs: 0,
-      ),
-    ];
+    final fakeAliases = AliasListState(
+      items: [
+        AliasRecord(
+          id: 1,
+          displayName: 'Mom',
+          spokenAlias: 'Mom calling',
+          rawPhoneNumber: '9876543210',
+          normalizedE164: '+919876543210',
+          lastTenDigits: '9876543210',
+          voipDisplayName: 'mom',
+          isEnabled: true,
+          isVip: true,
+          updatedAtMs: 0,
+        ),
+      ],
+      totalCount: 1,
+      hasMore: false,
+      query: '',
+    );
     final fakeHealth = PermissionHealth(
       callScreeningRoleHeld: false,
       notificationListenerEnabled: false,
@@ -139,16 +144,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Call detection ready'), findsOneWidget);
+    expect(find.text('3 setup steps needed'), findsOneWidget);
+    expect(find.text('1 saved caller'), findsOneWidget);
+    expect(find.text('Activity'), findsNothing);
 
     await tester.tap(find.text('Callers'));
     await tester.pumpAndSettle();
     expect(find.text('Mom'), findsOneWidget);
+    expect(find.byTooltip('Check a number'), findsOneWidget);
 
     await tester.tap(find.text('Voice'));
     await tester.pumpAndSettle();
     expect(find.text('Hear Voice'), findsOneWidget);
-    expect(find.text('Voice Commands (Offline English)'), findsOneWidget);
+    expect(find.text('Voice Commands'), findsOneWidget);
+    expect(find.text('Try Command'), findsOneWidget);
+    expect(find.text('Test Mute'), findsNothing);
+    expect(find.text('Echo Test'), findsNothing);
 
     await tester.tap(find.text('Setup'));
     await tester.pumpAndSettle();
@@ -159,8 +170,13 @@ void main() {
     );
     expect(find.text('Mute ringtone while speaking'), findsOneWidget);
 
-    await tester.tap(find.text('Activity'));
+    await tester.scrollUntilVisible(
+      find.text('Troubleshooting & logs'),
+      200,
+    );
+    await tester.tap(find.text('Troubleshooting & logs'));
     await tester.pumpAndSettle();
+    expect(find.text('Diagnostics'), findsOneWidget);
     expect(find.text('MATCH strategy=exact_e164 -> "Mom calling"'), findsOneWidget);
   });
 }

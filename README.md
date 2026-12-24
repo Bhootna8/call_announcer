@@ -1,17 +1,28 @@
-# call_announcer
+# EchoCall
 
-A new Flutter project.
+Offline hands-free caller announcer & voice-command assistant for Android (Flutter UI + native Kotlin call pipeline).
 
-## Getting Started
+## Features
+- **Custom Caller Aliases:** Local Room SQLite DB with E.164 normalization (`libphonenumber`) and system Contact Picker (`ACTION_PICK`).
+- **Spoken Announcements:** Android `TextToSpeech` with crash-safe ringtone ducking/restore (`AudioSnapshotStore`) and modern Bluetooth routing (`setCommunicationDevice`).
+- **Offline English Voice Commands:** On-device streaming keyword spotting (`sherpa-onnx` v2.0.4 + INT8 Zipformer2 Gigaspeech 3.3M model) for `"Pick up"`, `"Silence"`, and `"Reject"`.
 
-This project is a starting point for a Flutter application.
+## Setup
+1. Fetch the prebuilt Sherpa-ONNX AAR (ignored in git due to GitHub's 50 MB file warning):
+   ```powershell
+   .\scripts\fetch_sherpa_aar.ps1
+   ```
+2. Install Dart dependencies:
+   ```powershell
+   flutter pub get
+   ```
+3. Build sideload APK (`arm64`):
+   ```powershell
+   flutter build apk --release --flavor sideload --target-platform android-arm64
+   ```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Docs
+- [DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md)
+- [EDGE_CASES_AND_RISKS.md](docs/EDGE_CASES_AND_RISKS.md)
+- [ANDROID_NATIVE_REFERENCE.md](docs/ANDROID_NATIVE_REFERENCE.md)
+- [ENGINEERING_GUARDRAILS.md](docs/ENGINEERING_GUARDRAILS.md)

@@ -58,33 +58,58 @@ class CallNotificationListenerService : NotificationListenerService() {
         val actions = notification.actions ?: emptyArray()
         val actionTitles = actions.mapNotNull { it.title?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
 
+        val callType: Int
+        val extraAnswerIntent: PendingIntent?
+        val extraDeclineIntent: PendingIntent?
+        val extraHangUpIntent: PendingIntent?
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            callType = extras?.getInt(Notification.EXTRA_CALL_TYPE, -1) ?: -1
+            extraAnswerIntent = extractPendingIntent(extras, Notification.EXTRA_ANSWER_INTENT)
+            extraDeclineIntent = extractPendingIntent(extras, Notification.EXTRA_DECLINE_INTENT)
+            extraHangUpIntent = extractPendingIntent(extras, Notification.EXTRA_HANG_UP_INTENT)
+        } else {
+            callType = -1
+            extraAnswerIntent = null
+            extraDeclineIntent = null
+            extraHangUpIntent = null
+        }
+
+        val actionAnswerIntent: PendingIntent? = actions
+            .firstOrNull { CallNotificationParser.isAnswerAction(it.title?.toString()) }
+            ?.actionIntent
+        val actionDeclineIntent: PendingIntent? = actions
+            .firstOrNull { CallNotificationParser.isDeclineAction(it.title?.toString()) }
+            ?.actionIntent
+
+        val answerIntent: PendingIntent? = extraAnswerIntent ?: actionAnswerIntent
+        val declineIntent: PendingIntent? = extraDeclineIntent ?: actionDeclineIntent
+        val notifKey = sbn.key ?: "$pkg:${sbn.id}"
+
         val isIncoming = CallNotificationParser.isLikelyIncomingCall(
             packageName = pkg,
             isCategoryCall = isCategoryCall,
             title = title,
             text = text ?: bigText,
             actionTitles = actionTitles,
+            subText = subText,
+            callType = callType,
+            hasAnswerIntent = answerIntent != null,
+            hasDeclineIntent = declineIntent != null,
+            hasHangUpIntent = extraHangUpIntent != null,
         )
 
         if (!isIncoming) {
-            // Log compact diagnostic only for CATEGORY_CALL so Phase 2 tuning can inspect OEM wording.
+            // If an active VoIP call notification flipped to ongoing/ended without removal, stop announcing.
+            app.container.callEventDispatcher.onNotificationNonRinging(notifKey)
             if (isCategoryCall) {
                 app.container.logger.info(
                     "NLS",
-                    "Skipped non-ringing call notif pkg=$pkg actions=$actionTitles",
+                    "Skipped non-ringing call notif pkg=$pkg type=$callType hang=${extraHangUpIntent != null} actions=$actionTitles",
                 )
             }
             return
         }
 
-        val answerIntent: PendingIntent? = actions
-            .firstOrNull { CallNotificationParser.isAnswerAction(it.title?.toString()) }
-            ?.actionIntent
-        val declineIntent: PendingIntent? = actions
-            .firstOrNull { CallNotificationParser.isDeclineAction(it.title?.toString()) }
-            ?.actionIntent
-
-        val notifKey = sbn.key ?: "$pkg:${sbn.id}"
         app.container.callEventDispatcher.storeNotificationActions(
             NotificationCallActions(
                 notificationKey = notifKey,
@@ -102,6 +127,7 @@ class CallNotificationListenerService : NotificationListenerService() {
         )
 
         val isVoip = CallNotificationParser.isVoipPackage(pkg)
+        val hasAnyIntent = answerIntent != null || declineIntent != null
         val event = IncomingCallEvent(
             source = CallSource.NOTIFICATION,
             rawNumber = extractedTel,
@@ -110,11 +136,23 @@ class CallNotificationListenerService : NotificationListenerService() {
             isVoip = isVoip,
             notificationKey = notifKey,
             actionTitles = actionTitles,
+            hasCallActions = hasAnyIntent || actionTitles.isNotEmpty(),
         )
+
+        val ansSrc = when {
+            extraAnswerIntent != null -> "extra"
+            actionAnswerIntent != null -> "action"
+            else -> "none"
+        }
+        val decSrc = when {
+            extraDeclineIntent != null -> "extra"
+            actionDeclineIntent != null -> "action"
+            else -> "none"
+        }
 
         app.container.callEventDispatcher.handleIncoming(
             event = event,
-            extraContext = "pkg=$pkg cat=${notification.category ?: "none"} telSrc=${if (personTel != null) "person" else if (extractedTel != null) "text" else "none"} hasSub=${!subText.isNullOrBlank()} actions=$actionTitles",
+            extraContext = "pkg=$pkg cat=${notification.category ?: "none"} type=$callType ans=$ansSrc dec=$decSrc telSrc=${if (personTel != null) "person" else if (extractedTel != null) "text" else "none"} hasSub=${!subText.isNullOrBlank()} actions=$actionTitles",
         )
     }
 
@@ -122,6 +160,20 @@ class CallNotificationListenerService : NotificationListenerService() {
         val key = sbn?.key ?: return
         val app = application as? CallAnnouncerApplication ?: return
         app.container.callEventDispatcher.onNotificationRemoved(key)
+    }
+
+    private fun extractPendingIntent(extras: android.os.Bundle?, key: String): PendingIntent? {
+        if (extras == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                extras.getParcelable(key, PendingIntent::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                extras.getParcelable(key)
+            }
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private fun extractPrimaryPerson(extras: android.os.Bundle?): Person? {

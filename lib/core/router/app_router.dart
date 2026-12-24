@@ -12,7 +12,7 @@ abstract final class AppRoutes {
   static const String callers = '/callers';
   static const String voice = '/voice';
   static const String setup = '/setup';
-  static const String activity = '/activity';
+  static const String diagnostics = '/diagnostics';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -60,16 +60,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.activity,
-                name: 'activity',
-                builder: (context, state) => const DiagnosticsScreen(),
-              ),
-            ],
-          ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.diagnostics,
+        name: 'diagnostics',
+        builder: (context, state) => const DiagnosticsScreen(),
       ),
     ],
   );

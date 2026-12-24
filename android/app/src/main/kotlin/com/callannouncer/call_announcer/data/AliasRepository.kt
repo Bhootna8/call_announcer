@@ -14,12 +14,34 @@ data class AliasLookupOutcome(
     val match: AliasEntity?,
 )
 
+data class AliasPageOutcome(
+    val items: List<AliasEntity>,
+    val totalCount: Int,
+    val offset: Int,
+    val hasMore: Boolean,
+)
+
 class AliasRepository(
     private val aliasDao: AliasDao,
     private val settingsDao: AppSettingsDao,
     private val phoneNormalizer: PhoneNormalizer,
 ) {
     suspend fun getAll(): List<AliasEntity> = aliasDao.getAll()
+
+    suspend fun getPage(query: String, limit: Int, offset: Int): AliasPageOutcome {
+        val safeLimit = limit.coerceIn(1, 100)
+        val safeOffset = offset.coerceAtLeast(0)
+        val trimmed = query.trim().lowercase()
+        val pattern = if (trimmed.isEmpty()) "" else "%$trimmed%"
+        val total = aliasDao.countMatching(pattern)
+        val items = aliasDao.getPage(pattern, safeLimit, safeOffset)
+        return AliasPageOutcome(
+            items = items,
+            totalCount = total,
+            offset = safeOffset,
+            hasMore = (safeOffset + items.size) < total,
+        )
+    }
 
     suspend fun getDefaultRegion(): String {
         return settingsDao.getSettings()?.defaultRegionCode?.ifBlank { "IN" } ?: "IN"

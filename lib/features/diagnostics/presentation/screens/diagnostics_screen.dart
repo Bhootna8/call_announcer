@@ -1,4 +1,5 @@
 import 'package:call_announcer/features/diagnostics/presentation/providers/diagnostics_provider.dart';
+import 'package:call_announcer/features/diagnostics/presentation/widgets/device_info_sheet.dart';
 import 'package:call_announcer/features/diagnostics/presentation/widgets/log_entry_card.dart';
 import 'package:call_announcer/features/diagnostics/presentation/widgets/simulate_call_dialog.dart';
 import 'package:call_announcer/shared/widgets/app_status_card.dart';
@@ -34,8 +35,13 @@ class DiagnosticsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Activity'),
+        title: const Text('Diagnostics'),
         actions: [
+          IconButton(
+            tooltip: 'Device details',
+            onPressed: () => DeviceInfoSheet.show(context),
+            icon: const Icon(Icons.info_outline_rounded),
+          ),
           IconButton(
             tooltip: 'Copy log',
             onPressed: () => _copyExport(context, ref),

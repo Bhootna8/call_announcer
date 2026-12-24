@@ -193,4 +193,132 @@ class CallNotificationParserTest {
         )
         assertNull(CallNotificationParser.extractPhoneNumber("Mom", "Incoming voice call"))
     }
+
+    @Test
+    fun `rejects outgoing cellular and VoIP calls`() {
+        assertFalse(
+            CallNotificationParser.isLikelyIncomingCall(
+                packageName = "com.whatsapp",
+                isCategoryCall = true,
+                title = "Mom",
+                text = "Calling",
+                actionTitles = listOf("Hang up"),
+            ),
+        )
+        assertFalse(
+            CallNotificationParser.isLikelyIncomingCall(
+                packageName = "com.whatsapp",
+                isCategoryCall = true,
+                title = "Mom",
+                text = "Ringing",
+                actionTitles = listOf("Hang up"),
+            ),
+        )
+        assertFalse(
+            CallNotificationParser.isLikelyIncomingCall(
+                packageName = "org.telegram.messenger",
+                isCategoryCall = true,
+                title = "Rajesh",
+                text = "Voice call",
+                actionTitles = emptyList(),
+            ),
+        )
+        assertFalse(
+            CallNotificationParser.isLikelyIncomingCall(
+                packageName = "com.google.android.dialer",
+                isCategoryCall = true,
+                title = "Mom",
+                text = "Outgoing call",
+                actionTitles = listOf("Speaker", "Mute", "Hang up"),
+            ),
+        )
+        assertFalse(
+            CallNotificationParser.isLikelyIncomingCall(
+                packageName = "com.whatsapp",
+                isCategoryCall = true,
+                title = "Mom",
+                text = "Incoming voice call",
+                actionTitles = listOf("Decline", "Answer"),
+                callType = CallNotificationParser.CALL_TYPE_ONGOING,
+            ),
+        )
+    }
+
+    @Test
+    fun `accepts CallStyle incoming VoIP call using PendingIntent extras even without action titles`() {
+        assertTrue(
+            CallNotificationParser.isLikelyIncomingCall(
+                packageName = "org.telegram.messenger",
+                isCategoryCall = true,
+                title = "Mom",
+                text = "Voice call",
+                actionTitles = emptyList(),
+                callType = CallNotificationParser.CALL_TYPE_INCOMING,
+                hasAnswerIntent = true,
+                hasDeclineIntent = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `does not reject incoming call when contact name contains calling`() {
+        assertTrue(
+            CallNotificationParser.isLikelyIncomingCall(
+                packageName = "com.google.android.dialer",
+                isCategoryCall = true,
+                title = "Calling Home",
+                text = "Incoming call",
+                actionTitles = listOf("Decline", "Answer"),
+            ),
+        )
+    }
+
+    @Test
+    fun `switches notificationKey when later VoIP notification carries actions`() {
+        val tracker = CallSessionTracker(clockMs = { 1_000L }, sessionIdFactory = { "voip1" })
+        tracker.onIncomingEvent(
+            IncomingCallEvent(
+                source = CallSource.NOTIFICATION,
+                displayTitle = "Mom",
+                voipPackage = "com.whatsapp",
+                isVoip = true,
+                notificationKey = "summary_key",
+                actionTitles = emptyList(),
+                hasCallActions = false,
+                receivedAtMs = 1_000L,
+            ),
+        )
+        val enriched = tracker.onIncomingEvent(
+            IncomingCallEvent(
+                source = CallSource.NOTIFICATION,
+                displayTitle = "Mom",
+                voipPackage = "com.whatsapp",
+                isVoip = true,
+                notificationKey = "action_key",
+                actionTitles = emptyList(),
+                hasCallActions = true,
+                receivedAtMs = 1_200L,
+            ),
+        )
+        assertTrue(enriched is TrackerDecision.Enriched)
+        assertEquals("action_key", (enriched as TrackerDecision.Enriched).session.notificationKey)
+        assertEquals("voip1", tracker.onNotificationNonRinging("action_key"))
+    }
+
+    @Test
+    fun `ends active cellular session when its notification flips to non-ringing`() {
+        val tracker = CallSessionTracker(clockMs = { 1_000L }, sessionIdFactory = { "cell1" })
+        tracker.onIncomingEvent(
+            IncomingCallEvent(
+                source = CallSource.NOTIFICATION,
+                displayTitle = "Amit",
+                isVoip = false,
+                notificationKey = "dialer_key",
+                actionTitles = listOf("Decline", "Answer"),
+                receivedAtMs = 1_000L,
+            ),
+        )
+        assertEquals("cell1", tracker.onNotificationNonRinging("dialer_key"))
+        assertNull(tracker.currentSession())
+    }
 }

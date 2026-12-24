@@ -43,19 +43,32 @@ class AudioController(
     fun hasPendingRestore(): Boolean = snapshotStore.load() != null
 
     /**
-     * Builds TTS AudioAttributes intentionally decoupled from STREAM_RING so
-     * muting/ducking the ringtone never silences the spoken announcement (B2).
+     * Builds TTS AudioAttributes decoupled from STREAM_RING (B2).
+     * Uses USAGE_ALARM so announcements cut through MODE_RINGTONE / WhatsApp calls,
+     * work even when STREAM_MUSIC speaker volume is 0 or ringer is VIBRATE, and
+     * route to connected Bluetooth A2DP / wired headsets as well as speaker.
      */
-    fun buildTtsAudioAttributes(useHeadsetRoute: Boolean): AudioAttributes {
-        val usage = if (useHeadsetRoute) {
-            AudioAttributes.USAGE_VOICE_COMMUNICATION
-        } else {
-            AudioAttributes.USAGE_MEDIA
-        }
+    fun buildTtsAudioAttributes(@Suppress("UNUSED_PARAMETER") useHeadsetRoute: Boolean): AudioAttributes {
         return AudioAttributes.Builder()
-            .setUsage(usage)
+            .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
+    }
+
+    /** Compact audio routing snapshot for diagnosing speaker-vs-headset issues. */
+    @Suppress("DEPRECATION")
+    fun diagnosticRouteSummary(ttsUsage: Int): String {
+        val am = audioManager ?: return "am=null"
+        val commType = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            am.communicationDevice?.type
+        } else {
+            null
+        }
+        val musicVol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val musicMax = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val alarmVol = am.getStreamVolume(AudioManager.STREAM_ALARM)
+        val alarmMax = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        return "mode=${am.mode} comm=${commType ?: "none"} a2dp=${am.isBluetoothA2dpOn} sco=${am.isBluetoothScoOn} usage=$ttsUsage mediaVol=$musicVol/$musicMax alarmVol=$alarmVol/$alarmMax"
     }
 
     /**
@@ -73,7 +86,7 @@ class AudioController(
             activeFocusRequest = request
             return true
         }
-        logger.warn("Audio", "requestAudioFocus returned $result (AUDIOFOCUS_REQUEST_FAILED?)")
+        logger.info("Audio", "requestAudioFocus returned $result (normal while Telecom holds ring focus)")
         return false
     }
 
@@ -163,10 +176,10 @@ class AudioController(
     }
 
     /**
-     * Always safe to call multiple times (finally, IDLE, app startup, manual restore).
-     * Respects user override if they adjusted ring volume after ducking (B12).
+     * Restores STREAM_RING between retry loops without tearing down the active
+     * Bluetooth SCO communication route (avoids SCO stall on Loop 2).
      */
-    fun restoreAll(reason: String, sessionId: String? = null, force: Boolean = false) {
+    fun restoreRingtoneOnly(reason: String, sessionId: String? = null, force: Boolean = false) {
         val am = audioManager
         val snapshot = snapshotStore.load()
         if (snapshot != null && am != null) {
@@ -209,7 +222,14 @@ class AudioController(
         } else if (snapshot != null) {
             snapshotStore.clear()
         }
+    }
 
+    /**
+     * Always safe to call multiple times (finally, IDLE, app startup, manual restore).
+     * Respects user override if they adjusted ring volume after ducking (B12).
+     */
+    fun restoreAll(reason: String, sessionId: String? = null, force: Boolean = false) {
+        restoreRingtoneOnly(reason = reason, sessionId = sessionId, force = force)
         releaseFocusAndRouteOnly()
     }
 

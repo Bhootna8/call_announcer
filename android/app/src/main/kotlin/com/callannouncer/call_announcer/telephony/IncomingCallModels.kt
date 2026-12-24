@@ -34,6 +34,7 @@ data class IncomingCallEvent(
     val simSlotIndex: Int? = null,
     val notificationKey: String? = null,
     val actionTitles: List<String> = emptyList(),
+    val hasCallActions: Boolean = actionTitles.isNotEmpty(),
     val receivedAtMs: Long = System.currentTimeMillis(),
 )
 
@@ -70,4 +71,5 @@ data class ActiveCallSession(
     val simSlotIndex: Int?,
     val notificationKey: String?,
     val actionTitles: List<String>,
+    val hasCallActions: Boolean = actionTitles.isNotEmpty(),
 )

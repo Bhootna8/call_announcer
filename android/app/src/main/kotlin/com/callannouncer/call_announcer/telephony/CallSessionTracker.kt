@@ -67,11 +67,17 @@ class CallSessionTracker(
                 val mergedVoipPkg = existing.voipPackage ?: event.voipPackage
                 val mergedAccountId = existing.accountId ?: event.accountId
                 val mergedSimSlot = existing.simSlotIndex ?: event.simSlotIndex
-                val mergedNotifKey = existing.notificationKey ?: event.notificationKey
                 val mergedActions = if (existing.actionTitles.isNotEmpty()) {
                     existing.actionTitles
                 } else {
                     event.actionTitles
+                }
+                val mergedHasCallActions = existing.hasCallActions || event.hasCallActions
+                // Prefer the notification key that actually carries CallStyle/button actions.
+                val mergedNotifKey = when {
+                    existing.notificationKey == null -> event.notificationKey
+                    !existing.hasCallActions && event.hasCallActions && event.notificationKey != null -> event.notificationKey
+                    else -> existing.notificationKey
                 }
                 val mergedPresentation = if (existing.presentation != CallPresentation.UNSPECIFIED) {
                     existing.presentation
@@ -84,6 +90,7 @@ class CallSessionTracker(
                         (existing.displayTitle == null && mergedTitle != null) ||
                         (existing.accountId == null && mergedAccountId != null) ||
                         (existing.actionTitles.isEmpty() && mergedActions.isNotEmpty()) ||
+                        (!existing.hasCallActions && mergedHasCallActions) ||
                         (existing.presentation == CallPresentation.UNSPECIFIED && mergedPresentation != CallPresentation.UNSPECIFIED)
 
                 val updated = existing.copy(
@@ -97,6 +104,7 @@ class CallSessionTracker(
                     simSlotIndex = mergedSimSlot,
                     notificationKey = mergedNotifKey,
                     actionTitles = mergedActions,
+                    hasCallActions = mergedHasCallActions,
                 )
                 activeSession = updated
                 lifecycleState = CallLifecycleState.RINGING
@@ -124,6 +132,7 @@ class CallSessionTracker(
                 simSlotIndex = event.simSlotIndex,
                 notificationKey = event.notificationKey,
                 actionTitles = event.actionTitles,
+                hasCallActions = event.hasCallActions,
             )
             // Keep simulator calls separate from real cellular lifecycle if idle.
             if (event.source != CallSource.SIMULATOR) {
@@ -138,6 +147,19 @@ class CallSessionTracker(
         synchronized(lock) {
             val current = activeSession ?: return null
             if (current.notificationKey == notificationKey && current.isVoip) {
+                activeSession = null
+                lifecycleState = CallLifecycleState.IDLE
+                return current.sessionId
+            }
+            return null
+        }
+    }
+
+    /** Ends an active session (cellular or VoIP) when its notification flips to ongoing/ended. */
+    fun onNotificationNonRinging(notificationKey: String): String? {
+        synchronized(lock) {
+            val current = activeSession ?: return null
+            if (current.notificationKey == notificationKey) {
                 activeSession = null
                 lifecycleState = CallLifecycleState.IDLE
                 return current.sessionId

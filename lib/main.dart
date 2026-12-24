@@ -16,10 +16,11 @@ class CallAnnouncerApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'Call Announcer',
+      title: 'EchoCall',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.light,
       routerConfig: router,
     );
   }

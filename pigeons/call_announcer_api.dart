@@ -61,6 +61,21 @@ class AliasRecord {
   final int updatedAtMs;
 }
 
+/// Paginated slice of saved callers returned directly by Room SQLite.
+class AliasPage {
+  AliasPage({
+    required this.items,
+    required this.totalCount,
+    required this.offset,
+    required this.hasMore,
+  });
+
+  final List<AliasRecord> items;
+  final int totalCount;
+  final int offset;
+  final bool hasMore;
+}
+
 /// Input payload for creating or updating an alias rule.
 class AliasInput {
   AliasInput({
@@ -247,6 +262,9 @@ abstract class SystemHostApi {
 abstract class AliasHostApi {
   @async
   List<AliasRecord> listAliases();
+
+  @async
+  AliasPage listAliasesPage(String query, int limit, int offset);
 
   @async
   AliasRecord upsertAlias(AliasInput input);

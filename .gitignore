@@ -43,3 +43,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Release signing keys & credentials (never commit)
+*.jks
+*.keystore
+key.properties
+android/key.properties
+
+# Large prebuilt native AARs (>50 MB GitHub warning) — fetch via scripts/fetch_sherpa_aar.ps1
+android/app/libs/*.aar

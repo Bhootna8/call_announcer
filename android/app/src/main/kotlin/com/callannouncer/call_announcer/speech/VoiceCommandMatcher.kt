@@ -56,10 +56,10 @@ object VoiceCommandMatcher {
     }
 
     /**
-     * Applies gentle, bounded software gain (up to 4x) to quiet phone-mic chunks
-     * while ignoring pure silence floor and preventing clipping.
+     * Applies gentle, bounded software gain (up to 8x) to quiet mic chunks
+     * (including quiet Bluetooth earbuds) while ignoring pure noise floor and clipping.
      */
-    fun applyBoundedGain(samples: FloatArray, count: Int, maxGain: Float = 4.0f): FloatArray {
+    fun applyBoundedGain(samples: FloatArray, count: Int, maxGain: Float = 8.0f): FloatArray {
         var peak = 0f
         for (i in 0 until count) {
             val absVal = kotlin.math.abs(samples[i])

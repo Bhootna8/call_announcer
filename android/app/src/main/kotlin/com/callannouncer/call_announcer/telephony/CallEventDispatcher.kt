@@ -28,12 +28,34 @@ class CallEventDispatcher(
     private val activeActions = ConcurrentHashMap<String, NotificationCallActions>()
 
     fun storeNotificationActions(actions: NotificationCallActions) {
-        activeActions[actions.notificationKey] = actions
+        val existing = activeActions[actions.notificationKey]
+        if (existing == null) {
+            activeActions[actions.notificationKey] = actions
+            return
+        }
+        activeActions[actions.notificationKey] = actions.copy(
+            answerIntent = actions.answerIntent ?: existing.answerIntent,
+            declineIntent = actions.declineIntent ?: existing.declineIntent,
+            actionTitles = actions.actionTitles.ifEmpty { existing.actionTitles },
+        )
     }
 
-    fun getNotificationActions(notificationKey: String?): NotificationCallActions? {
-        if (notificationKey == null) return null
-        return activeActions[notificationKey]
+    fun getNotificationActions(
+        notificationKey: String?,
+        voipPackage: String? = null,
+    ): NotificationCallActions? {
+        val direct = notificationKey?.let { activeActions[it] }
+        if (direct != null && (direct.answerIntent != null || direct.declineIntent != null)) {
+            return direct
+        }
+        if (voipPackage != null) {
+            val fallback = activeActions.values.lastOrNull {
+                it.sourcePackage == voipPackage &&
+                    (it.answerIntent != null || it.declineIntent != null)
+            }
+            if (fallback != null) return fallback
+        }
+        return direct
     }
 
     fun onLifecycleStateChanged(newState: CallLifecycleState) {
@@ -55,6 +77,15 @@ class CallEventDispatcher(
         if (endedSessionId != null) {
             logger.info("NLS", "VoIP call notification removed -> session ended", endedSessionId)
             announcementCoordinator.cancelActive("voip_notification_removed")
+        }
+    }
+
+    fun onNotificationNonRinging(notificationKey: String) {
+        activeActions.remove(notificationKey)
+        val endedSessionId = sessionTracker.onNotificationNonRinging(notificationKey)
+        if (endedSessionId != null) {
+            logger.info("NLS", "Call notification became non-ringing -> session ended", endedSessionId)
+            announcementCoordinator.cancelActive("notification_non_ringing")
         }
     }
 
@@ -142,7 +173,12 @@ class CallEventDispatcher(
                         isVoip = session.isVoip,
                         isOffhook = isOffhook,
                         isSimulated = isSimulated,
-                        actionsProvider = { getNotificationActions(session.notificationKey) },
+                        actionsProvider = {
+                            getNotificationActions(
+                                notificationKey = session.notificationKey,
+                                voipPackage = session.voipPackage,
+                            )
+                        },
                     )
                 }
             } catch (e: Throwable) {

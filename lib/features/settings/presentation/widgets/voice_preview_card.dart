@@ -1,5 +1,6 @@
 import 'package:call_announcer/features/settings/presentation/providers/voice_settings_provider.dart';
 import 'package:call_announcer/generated/call_announcer_api.g.dart';
+import 'package:call_announcer/shared/widgets/app_troubleshoot_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,33 +14,17 @@ class VoicePreviewCard extends ConsumerStatefulWidget {
 }
 
 class _VoicePreviewCardState extends ConsumerState<VoicePreviewCard> {
-  String? _activeAction;
+  bool _isSpeaking = false;
 
-  bool get _isBusy => _activeAction != null;
-
-  Future<void> _speak({required bool duckRingtone}) async {
-    if (_isBusy) return;
-    final action = duckRingtone ? 'mute' : 'voice';
-    final phrase = duckRingtone
-        ? 'Testing announcement while ringtone is muted'
-        : 'Incoming call from Mom';
-
-    setState(() => _activeAction = action);
+  Future<void> _speak() async {
+    if (_isSpeaking) return;
+    setState(() => _isSpeaking = true);
     try {
       await ref
           .read(voiceSettingsProvider.notifier)
-          .previewVoice(phrase, testRingtoneDuck: duckRingtone);
-      if (mounted && duckRingtone) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Mute test finished — check Activity to confirm ringtone restored.',
-            ),
-          ),
-        );
-      }
+          .previewVoice('Incoming call from Mom');
     } finally {
-      if (mounted) setState(() => _activeAction = null);
+      if (mounted) setState(() => _isSpeaking = false);
     }
   }
 
@@ -55,8 +40,8 @@ class _VoicePreviewCardState extends ConsumerState<VoicePreviewCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             widget.statusAsync.when(
-              loading: () => const Text('Checking voice & audio route...'),
-              error: (e, _) => Text('Voice check failed: $e'),
+              loading: () => const Text('Checking audio output...'),
+              error: (_, _) => const Text('Voice ready'),
               data: (status) {
                 final routeLabel = status.connectedHeadsetName ?? 'Phone speaker';
                 return Column(
@@ -74,7 +59,7 @@ class _VoicePreviewCardState extends ConsumerState<VoicePreviewCard> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Output: $routeLabel · Ringer: ${status.ringerMode}',
+                            'Playing through $routeLabel',
                             style: textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -82,31 +67,49 @@ class _VoicePreviewCardState extends ConsumerState<VoicePreviewCard> {
                         ),
                       ],
                     ),
-                    if (status.missingSelectedLanguage) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'Selected voice pack is missing on this phone. It will fall back to English until downloaded.',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.error,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      TextButton.icon(
-                        onPressed: () => ref
+                    if (!status.ready) ...[
+                      const SizedBox(height: 10),
+                      AppTroubleshootBanner(
+                        isError: true,
+                        icon: Icons.volume_off_outlined,
+                        title: 'Phone speech engine is not ready',
+                        tips: const [
+                          'Check Settings → Accessibility → Text-to-speech output.',
+                          'Make sure Speech Services by Google is enabled.',
+                        ],
+                        actionLabel: 'Open Speech Settings',
+                        onAction: () => ref
                             .read(voiceSettingsProvider.notifier)
                             .openTtsInstallSettings(),
-                        icon: const Icon(Icons.download_outlined, size: 18),
-                        label: const Text('Download voice pack'),
+                      ),
+                    ],
+                    if (status.missingSelectedLanguage) ...[
+                      const SizedBox(height: 10),
+                      AppTroubleshootBanner(
+                        isError: true,
+                        icon: Icons.download_outlined,
+                        title: 'Voice pack not downloaded',
+                        tips: const [
+                          'Using English fallback until this language is installed.',
+                        ],
+                        actionLabel: 'Download voice pack',
+                        onAction: () => ref
+                            .read(voiceSettingsProvider.notifier)
+                            .openTtsInstallSettings(),
                       ),
                     ],
                     if (status.pendingAudioRestore) ...[
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => ref
+                      const SizedBox(height: 10),
+                      AppTroubleshootBanner(
+                        icon: Icons.restore_rounded,
+                        title: 'Ringtone volume was paused',
+                        tips: const [
+                          'Tap below to restore your normal ringtone volume.',
+                        ],
+                        actionLabel: 'Restore ringtone volume',
+                        onAction: () => ref
                             .read(voiceSettingsProvider.notifier)
                             .restoreAudioNow(),
-                        icon: const Icon(Icons.restore_rounded, size: 18),
-                        label: const Text('Restore ringtone volume'),
                       ),
                     ],
                   ],
@@ -114,44 +117,16 @@ class _VoicePreviewCardState extends ConsumerState<VoicePreviewCard> {
               },
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _isBusy
-                        ? null
-                        : () => _speak(duckRingtone: false),
-                    icon: _activeAction == 'voice'
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.play_arrow_rounded, size: 20),
-                    label: Text(
-                      _activeAction == 'voice' ? 'Speaking...' : 'Hear Voice',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isBusy
-                        ? null
-                        : () => _speak(duckRingtone: true),
-                    icon: _activeAction == 'mute'
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.volume_off_outlined, size: 18),
-                    label: Text(
-                      _activeAction == 'mute' ? 'Testing...' : 'Test Mute',
-                    ),
-                  ),
-                ),
-              ],
+            FilledButton.icon(
+              onPressed: _isSpeaking ? null : _speak,
+              icon: _isSpeaking
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.play_arrow_rounded, size: 20),
+              label: Text(_isSpeaking ? 'Speaking...' : 'Hear Voice'),
             ),
           ],
         ),

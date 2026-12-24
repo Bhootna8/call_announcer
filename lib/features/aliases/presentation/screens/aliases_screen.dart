@@ -8,14 +8,38 @@ import 'package:call_announcer/shared/widgets/app_status_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class AliasesScreen extends ConsumerWidget {
+class AliasesScreen extends ConsumerStatefulWidget {
   const AliasesScreen({super.key});
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    AliasRecord alias,
-  ) async {
+  @override
+  ConsumerState<AliasesScreen> createState() => _AliasesScreenState();
+}
+
+class _AliasesScreenState extends ConsumerState<AliasesScreen> {
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 240) {
+      ref.read(aliasesProvider.notifier).loadMore();
+    }
+  }
+
+  Future<void> _confirmDelete(AliasRecord alias) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AppDialogShell(
@@ -38,8 +62,9 @@ class AliasesScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final filteredAsync = ref.watch(filteredAliasesProvider);
+  Widget build(BuildContext context) {
+    final listAsync = ref.watch(aliasesProvider);
+    final total = listAsync.value?.totalCount;
 
     return Scaffold(
       appBar: AppBar(
@@ -49,11 +74,6 @@ class AliasesScreen extends ConsumerWidget {
             tooltip: 'Check a number',
             onPressed: () => TestLookupDialog.show(context),
             icon: const Icon(Icons.manage_search_rounded),
-          ),
-          IconButton(
-            tooltip: 'Refresh list',
-            onPressed: () => ref.read(aliasesProvider.notifier).refresh(),
-            icon: const Icon(Icons.refresh),
           ),
         ],
       ),
@@ -68,36 +88,50 @@ class AliasesScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: TextField(
               onChanged: (value) =>
-                  ref.read(aliasSearchQueryProvider.notifier).setQuery(value),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search by name or phone number',
+                  ref.read(aliasesProvider.notifier).setSearchQuery(value),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: total != null && total > 0
+                    ? 'Search $total callers'
+                    : 'Search by name or phone number',
                 isDense: true,
               ),
             ),
           ),
           Expanded(
-            child: filteredAsync.when(
+            child: listAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => AppEmptyState(
                 icon: Icons.error_outline,
                 title: 'Could not load callers',
                 subtitle: error.toString(),
               ),
-              data: (items) {
-                if (items.isEmpty) {
-                  return const AppEmptyState(
+              data: (pageState) {
+                if (pageState.items.isEmpty) {
+                  return AppEmptyState(
                     icon: Icons.contacts_outlined,
-                    title: 'No saved callers yet',
-                    subtitle: 'Tap "Add Caller" to choose a contact or add a number.',
+                    title: pageState.query.isEmpty
+                        ? 'No saved callers yet'
+                        : 'No matching callers',
+                    subtitle: pageState.query.isEmpty
+                        ? 'Tap "Add Caller" to choose a contact or add a number.'
+                        : 'Try a different name or phone number.',
                   );
                 }
+                final extraRow = pageState.isLoadingMore ? 1 : 0;
                 return ListView.separated(
+                  controller: _scrollController,
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  itemCount: items.length,
+                  itemCount: pageState.items.length + extraRow,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
-                    final alias = items[index];
+                    if (index >= pageState.items.length) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    final alias = pageState.items[index];
                     return _AliasCard(
                       alias: alias,
                       onTap: () => AliasFormSheet.show(context, existing: alias),
@@ -107,7 +141,7 @@ class AliasesScreen extends ConsumerWidget {
                       onToggle: (v) => ref
                           .read(aliasesProvider.notifier)
                           .setEnabled(alias.id, v),
-                      onDelete: () => _confirmDelete(context, ref, alias),
+                      onDelete: () => _confirmDelete(alias),
                     );
                   },
                 );

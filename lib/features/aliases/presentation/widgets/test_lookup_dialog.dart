@@ -2,6 +2,7 @@ import 'package:call_announcer/features/aliases/presentation/providers/aliases_p
 import 'package:call_announcer/generated/call_announcer_api.g.dart';
 import 'package:call_announcer/shared/widgets/app_dialog_shell.dart';
 import 'package:call_announcer/shared/widgets/app_text_field.dart';
+import 'package:call_announcer/shared/widgets/app_troubleshoot_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -117,6 +118,17 @@ class _TestLookupDialogState extends ConsumerState<TestLookupDialog> {
                 ],
               ),
             ),
+            if (matched == null) ...[
+              const SizedBox(height: 10),
+              AppTroubleshootBanner(
+                title: 'Not matching?',
+                tips: [
+                  if (result.normalizedE164 == null)
+                    'Try including your country code (for example +91).',
+                  'Make sure the caller is saved and toggled on under Callers.',
+                ],
+              ),
+            ],
           ],
         ],
       ),

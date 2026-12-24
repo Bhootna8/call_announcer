@@ -87,12 +87,25 @@ class BluetoothAudioRouter(
 
     /**
      * Routes communication audio to a connected headset/earbud if available.
-     * Returns true if an external communication route was activated.
+     * Returns true if an external communication route was requested AND allowed
+     * (note: during MODE_RINGTONE, Android 12-15 ignores unprivileged SCO requests).
      */
     fun routeToHeadsetIfConnected(): Boolean {
         val am = audioManager ?: return false
         val device = findConnectedHeadset() ?: return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return true
+        }
+        // Wired/USB headsets do not need SCO negotiation.
+        val isBluetoothSco = device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        if (isBluetoothSco && am.mode != AudioManager.MODE_NORMAL) {
+            logger.info(
+                "Audio",
+                "BT SCO unavailable while another app owns audio mode=${am.mode} -> using phone MIC",
+            )
+            return false
+        }
+        if (activeCommDeviceId == device.id) {
             return true
         }
         return try {

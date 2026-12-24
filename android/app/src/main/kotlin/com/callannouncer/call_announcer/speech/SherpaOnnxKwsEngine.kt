@@ -3,6 +3,7 @@ package com.callannouncer.call_announcer.speech
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -22,6 +23,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.coroutines.coroutineContext
 import kotlin.math.sqrt
 
@@ -103,19 +109,55 @@ class SherpaOnnxKwsEngine(
         sessionId: String?,
         useHeadsetMic: Boolean = false,
         enableEchoCanceler: Boolean = false,
+        onFallbackToPhoneMic: (() -> Unit)? = null,
     ): KwsListenOutcome = withContext(Dispatchers.Default) {
         listenMutex.withLock {
+            val primary = listenOnceInternal(
+                windowMs = windowMs,
+                sensitivityKey = sensitivityKey,
+                sessionId = sessionId,
+                useHeadsetMic = useHeadsetMic,
+                enableEchoCanceler = enableEchoCanceler,
+            )
+            // If Bluetooth SCO delivered only all-zero PCM, clear the comm route first
+            // so Android actually switches to the built-in phone MIC on retry.
+            if (useHeadsetMic && primary is KwsListenOutcome.MicUnavailable &&
+                primary.reason.contains("silence", ignoreCase = true)
+            ) {
+                logger.warn("KWS", "HEADSET_MIC_ALL_ZERO -> clearing route and retrying with phone MIC", sessionId)
+                onFallbackToPhoneMic?.invoke()
+                kotlinx.coroutines.delay(150L)
+                return@withLock listenOnceInternal(
+                    windowMs = windowMs.coerceAtLeast(2_500),
+                    sensitivityKey = sensitivityKey,
+                    sessionId = sessionId,
+                    useHeadsetMic = false,
+                    enableEchoCanceler = true,
+                )
+            }
+            primary
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun listenOnceInternal(
+        windowMs: Int,
+        sensitivityKey: String,
+        sessionId: String?,
+        useHeadsetMic: Boolean,
+        enableEchoCanceler: Boolean,
+    ): KwsListenOutcome {
             val hasMicPerm = ContextCompat.checkSelfPermission(
                 appContext,
                 Manifest.permission.RECORD_AUDIO,
             ) == PackageManager.PERMISSION_GRANTED
             if (!hasMicPerm) {
                 logger.warn("KWS", "ERR_MIC_PERMISSION_DENIED", sessionId)
-                return@withLock KwsListenOutcome.MicUnavailable("Microphone permission not granted")
+                return KwsListenOutcome.MicUnavailable("Microphone permission not granted")
             }
 
             val kws = ensureSpotter(sensitivityKey)
-                ?: return@withLock KwsListenOutcome.Error("Voice command model failed to load")
+                ?: return KwsListenOutcome.Error("Voice command model failed to load")
 
             val minBuf = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE,
@@ -123,7 +165,7 @@ class SherpaOnnxKwsEngine(
                 AudioFormat.ENCODING_PCM_16BIT,
             )
             if (minBuf <= 0) {
-                return@withLock KwsListenOutcome.MicUnavailable("AudioRecord buffer unavailable")
+                return KwsListenOutcome.MicUnavailable("AudioRecord buffer unavailable")
             }
 
             val bufferSize = maxOf(minBuf * 2, CHUNK_SAMPLES * 4)
@@ -131,9 +173,10 @@ class SherpaOnnxKwsEngine(
             var echoCanceler: AcousticEchoCanceler? = null
             var gainControl: AutomaticGainControl? = null
             val stream = kws.createStream()
-            val startMs = SystemClock.elapsedRealtime()
             val safeWindowMs = windowMs.coerceIn(2_000, 8_000)
             var peakRms = 0.0
+            var maxPeak = 0.0f
+            var decodedCount = 0
             var zeroStartMs = 0L
 
             try {
@@ -153,7 +196,7 @@ class SherpaOnnxKwsEngine(
                 )
                 if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
                     logger.warn("KWS", "AudioRecord failed to initialize (src=$audioSource)", sessionId)
-                    return@withLock KwsListenOutcome.MicUnavailable("Could not open microphone")
+                    return KwsListenOutcome.MicUnavailable("Could not open microphone")
                 }
 
                 if (enableEchoCanceler && AcousticEchoCanceler.isAvailable()) {
@@ -163,7 +206,9 @@ class SherpaOnnxKwsEngine(
                         }
                     }.getOrNull()
                 }
-                if (AutomaticGainControl.isAvailable()) {
+                // Enable AGC on phone MIC only; Bluetooth earbuds already apply DSP/gain
+                // and stacking Android AGC with software gain can clip SCO speech.
+                if (!useHeadsetMic && AutomaticGainControl.isAvailable()) {
                     gainControl = runCatching {
                         AutomaticGainControl.create(audioRecord.audioSessionId)?.apply {
                             enabled = true
@@ -174,14 +219,23 @@ class SherpaOnnxKwsEngine(
                 audioRecord.startRecording()
                 if (audioRecord.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                     logger.warn("KWS", "AudioRecord did not enter RECORDING state", sessionId)
-                    return@withLock KwsListenOutcome.MicUnavailable("Microphone blocked by system")
+                    return KwsListenOutcome.MicUnavailable("Microphone blocked by system")
                 }
 
+                val routed = audioRecord.routedDevice
+                val routedLabel = if (routed != null) "${routed.type}:${routed.productName}" else "unknown"
                 logger.info(
                     "KWS",
-                    "KWS_START src=${if (useHeadsetMic) "HEADSET" else "MIC"} window=${safeWindowMs}ms sens=$sensitivityKey aec=${echoCanceler?.enabled ?: false} agc=${gainControl?.enabled ?: false}",
+                    "KWS_START src=${if (useHeadsetMic) "HEADSET" else "MIC"} actualIn=\"$routedLabel\" sr=${audioRecord.sampleRate} window=${safeWindowMs}ms sens=$sensitivityKey aec=${echoCanceler?.enabled ?: false} agc=${gainControl?.enabled ?: false}",
                     sessionId,
                 )
+
+                val isDebug = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                val debugPcm = if (isDebug) ByteArrayOutputStream(SAMPLE_RATE * 2 * (safeWindowMs / 1000 + 1)) else null
+
+                // Start the countdown AFTER AudioRecord is actively recording so setup overhead
+                // (~300ms) never cuts into the user's configured listen window.
+                val startMs = SystemClock.elapsedRealtime()
 
                 val pcmShorts = ShortArray(CHUNK_SAMPLES)
                 val pcmFloats = FloatArray(CHUNK_SAMPLES)
@@ -191,11 +245,19 @@ class SherpaOnnxKwsEngine(
                     val read = audioRecord.read(pcmShorts, 0, pcmShorts.size)
                     if (read <= 0) continue
 
+                    if (debugPcm != null) {
+                        val bb = ByteBuffer.allocate(read * 2).order(ByteOrder.LITTLE_ENDIAN)
+                        for (i in 0 until read) bb.putShort(pcmShorts[i])
+                        debugPcm.write(bb.array())
+                    }
+
                     var sumSq = 0.0
                     for (i in 0 until read) {
                         val f = pcmShorts[i] / 32768.0f
                         pcmFloats[i] = f
                         sumSq += (f * f)
+                        val absF = kotlin.math.abs(f)
+                        if (absF > maxPeak) maxPeak = absF
                     }
                     val rms = sqrt(sumSq / read)
                     if (rms > peakRms) peakRms = rms
@@ -208,7 +270,7 @@ class SherpaOnnxKwsEngine(
                         if (zeroStartMs == 0L) zeroStartMs = now
                         if (now - zeroStartMs >= abortMs) {
                             logger.warn("KWS", "MIC_SILENCE_OR_BLOCKED (all-zero PCM)", sessionId)
-                            return@withLock KwsListenOutcome.MicUnavailable(
+                            return KwsListenOutcome.MicUnavailable(
                                 "Microphone returned silence (blocked or in use)",
                             )
                         }
@@ -221,44 +283,53 @@ class SherpaOnnxKwsEngine(
 
                     while (kws.isReady(stream)) {
                         kws.decode(stream)
+                        decodedCount++
                         val keyword = kws.getResult(stream).keyword
                         if (keyword.isNotBlank()) {
-                            val elapsed = SystemClock.elapsedRealtime() - startMs
+                            if (debugPcm != null && debugPcm.size() > 0) {
+                    saveDebugWav(debugPcm.toByteArray(), sessionId ?: "last")
+                }
+                val elapsed = SystemClock.elapsedRealtime() - startMs
                             kws.reset(stream)
                             val matched = VoiceCommandMatcher.matchCommand(keyword)
                             if (matched != null) {
                                 logger.info(
                                     "KWS",
-                                    "KWS_HIT cmd=${matched.wireValue} raw=\"$keyword\" lat=${elapsed}ms rms=${"%.3f".format(peakRms)}",
+                                    "KWS_HIT cmd=${matched.wireValue} raw=\"$keyword\" lat=${elapsed}ms rms=${"%.3f".format(peakRms)} peak=${"%.3f".format(maxPeak)}",
                                     sessionId,
                                 )
-                                return@withLock KwsListenOutcome.Detected(
+                                return KwsListenOutcome.Detected(
                                     command = matched,
                                     rawKeyword = keyword,
                                     latencyMs = elapsed,
                                     peakRms = peakRms,
                                 )
+                            } else {
+                                logger.info("KWS", "KWS_RAW_UNMATCHED raw=\"$keyword\"", sessionId)
                             }
                         }
                     }
                 }
 
+                if (debugPcm != null && debugPcm.size() > 0) {
+                    saveDebugWav(debugPcm.toByteArray(), sessionId ?: "last")
+                }
                 val elapsed = SystemClock.elapsedRealtime() - startMs
                 logger.info(
                     "KWS",
-                    "KWS_TIMEOUT lat=${elapsed}ms rms=${"%.3f".format(peakRms)}",
+                    "KWS_TIMEOUT lat=${elapsed}ms rms=${"%.3f".format(peakRms)} peak=${"%.3f".format(maxPeak)} dec=$decodedCount",
                     sessionId,
                 )
-                KwsListenOutcome.Timeout(latencyMs = elapsed, peakRms = peakRms)
+                return KwsListenOutcome.Timeout(latencyMs = elapsed, peakRms = peakRms)
             } catch (_: kotlinx.coroutines.CancellationException) {
                 logger.info("KWS", "KWS_CANCELLED", sessionId)
-                KwsListenOutcome.Cancelled
+                return KwsListenOutcome.Cancelled
             } catch (e: SecurityException) {
                 logger.warn("KWS", "ERR_BG_MIC_BLOCKED: ${e.message}", sessionId)
-                KwsListenOutcome.MicUnavailable("Microphone blocked: ${e.message}")
+                return KwsListenOutcome.MicUnavailable("Microphone blocked: ${e.message}")
             } catch (e: Throwable) {
                 logger.error("KWS", "KWS_ERROR: ${e.message}", sessionId)
-                KwsListenOutcome.Error(e.message ?: "Voice recognition error")
+                return KwsListenOutcome.Error(e.message ?: "Voice recognition error")
             } finally {
                 // Guardrail C4: Always release hardware immediately so mic dot turns off.
                 runCatching { audioRecord?.stop() }
@@ -267,6 +338,35 @@ class SherpaOnnxKwsEngine(
                 runCatching { audioRecord?.release() }
                 runCatching { stream.release() }
             }
+    }
+
+    private fun saveDebugWav(pcmBytes: ByteArray, sessionId: String) {
+        try {
+            val outFile = File(appContext.cacheDir, "kws_debug_last.wav")
+            val dataLen = pcmBytes.size
+            val totalLen = 36 + dataLen
+            val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+                put("RIFF".toByteArray())
+                putInt(totalLen)
+                put("WAVE".toByteArray())
+                put("fmt ".toByteArray())
+                putInt(16) // PCM chunk size
+                putShort(1) // PCM format
+                putShort(1) // Mono
+                putInt(SAMPLE_RATE)
+                putInt(SAMPLE_RATE * 2) // byte rate
+                putShort(2) // block align
+                putShort(16) // bits per sample
+                put("data".toByteArray())
+                putInt(dataLen)
+            }.array()
+            FileOutputStream(outFile).use { fos ->
+                fos.write(header)
+                fos.write(pcmBytes)
+            }
+            logger.info("KWS", "DEBUG_WAV saved=${outFile.name} bytes=${dataLen} sess=$sessionId", sessionId)
+        } catch (e: Throwable) {
+            logger.warn("KWS", "DEBUG_WAV failed: ${e.message}", sessionId)
         }
     }
 

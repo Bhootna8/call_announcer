@@ -17,7 +17,16 @@ object CallNotificationParser {
         "com.whatsapp",
         "com.whatsapp.w4b",
         "org.telegram.messenger",
+        "org.telegram.messenger.beta",
+        "org.telegram.messenger.web",
+        "org.thunderdog.challegram",
     )
+
+    // Mirrors android.app.Notification.CallStyle constants (kept pure-Kotlin for JVM tests).
+    const val CALL_TYPE_UNKNOWN = 0
+    const val CALL_TYPE_INCOMING = 1
+    const val CALL_TYPE_ONGOING = 2
+    const val CALL_TYPE_SCREENING = 3
 
     /** Keep empty unless a package breaks call tracking; Truecaller helps identify unknown callers. */
     val IGNORED_OVERLAY_PACKAGES = emptySet<String>()
@@ -32,20 +41,41 @@ object CallNotificationParser {
         "active call",
         "on hold",
         "returning call",
+        "outgoing",
         "dialing",
         "calling…",
         "calling...",
+        "ringing…",
+        "ringing...",
+        "connecting",
+        "reconnecting",
         "call ended",
         "voicemail",
     )
 
+    private val OUTGOING_STATUS_EXACT = setOf(
+        "calling",
+        "ringing",
+        "waiting",
+        "waiting for response",
+        "requesting",
+        "establishing",
+    )
+
+    private val OUTGOING_STATUS_PREFIXES = listOf(
+        "calling ",
+        "dialing ",
+        "outgoing ",
+        "ringing ",
+        "connecting ",
+    )
+
+    private val OUTGOING_ACTION_TOKENS = listOf("hang up", "end call")
+
     private val INCOMING_HINT_KEYWORDS = listOf(
         "incoming",
-        "ringing",
         "answer",
         "decline",
-        "voice call",
-        "video call",
     )
 
     private val ANSWER_ACTION_TOKENS = listOf("answer", "accept", "pick up")
@@ -78,20 +108,49 @@ object CallNotificationParser {
         title: String?,
         text: String?,
         actionTitles: List<String>,
+        subText: String? = null,
+        callType: Int = -1,
+        hasAnswerIntent: Boolean = false,
+        hasDeclineIntent: Boolean = false,
+        hasHangUpIntent: Boolean = false,
     ): Boolean {
         if (isIgnoredOverlayPackage(packageName)) return false
         if (!isCategoryCall && !isRelevantPackage(packageName)) return false
 
-        val combined = listOfNotNull(title, text).joinToString(" ").lowercase()
+        // Android 12+ CallStyle ground truth: ongoing/outgoing/screening calls are never ringing incoming.
+        if (callType == CALL_TYPE_ONGOING || callType == CALL_TYPE_SCREENING) {
+            return false
+        }
+
+        val combined = listOfNotNull(title, text, subText).joinToString(" ").lowercase()
         val actionsJoined = actionTitles.joinToString(" ").lowercase()
 
         if (NON_RINGING_KEYWORDS.any { combined.contains(it) }) {
             return false
         }
 
-        val hasAnswerAction = ANSWER_ACTION_TOKENS.any { actionsJoined.contains(it) }
-        val hasDeclineAction = DECLINE_ACTION_TOKENS.any { actionsJoined.contains(it) }
-        if (hasAnswerAction || hasDeclineAction) {
+        // Check status lines (text/subText) without blocking contacts whose names contain "Calling".
+        val hasOutgoingStatusText = listOfNotNull(text, subText).any { raw ->
+            val cleaned = raw.trim().lowercase().trimEnd('.', '…')
+            cleaned in OUTGOING_STATUS_EXACT || OUTGOING_STATUS_PREFIXES.any { cleaned.startsWith(it) }
+        }
+        if (hasOutgoingStatusText) {
+            return false
+        }
+
+        val hasAnswerSignal = hasAnswerIntent || ANSWER_ACTION_TOKENS.any { actionsJoined.contains(it) }
+        val hasDeclineSignal = hasDeclineIntent || DECLINE_ACTION_TOKENS.any { actionsJoined.contains(it) }
+        val hasHangUpSignal = hasHangUpIntent || OUTGOING_ACTION_TOKENS.any { actionsJoined.contains(it) }
+
+        if (hasHangUpSignal && !hasAnswerSignal && !hasDeclineSignal) {
+            return false
+        }
+
+        if (callType == CALL_TYPE_INCOMING) {
+            return true
+        }
+
+        if (hasAnswerSignal || hasDeclineSignal) {
             return true
         }
 

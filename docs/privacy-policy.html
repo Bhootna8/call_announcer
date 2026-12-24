@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EchoCall — Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #faf6f1;
+      --card: #ffffff;
+      --text: #2c211b;
+      --muted: #6c5b52;
+      --accent: #b85d38;
+      --border: #e8ddd3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 28px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.85rem;
+      color: var(--accent);
+    }
+    .meta {
+      margin: 0 0 24px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    h2 {
+      margin: 26px 0 8px;
+      font-size: 1.15rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    p, li { font-size: 0.97rem; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .highlight {
+      background: #f5ece4;
+      border-left: 4px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin: 16px 0;
+    }
+    code {
+      background: #f3ede7;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.9em;
+    }
+    footer {
+      margin-top: 28px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>EchoCall Privacy Policy</h1>
+    <p class="meta">
+      <strong>Effective Date:</strong> December 24, 2026 &nbsp;|&nbsp;
+      <strong>Package:</strong> <code>com.nks.echocall</code> &nbsp;|&nbsp;
+      <strong>Developer:</strong> NKS Digital
+    </p>
+
+    <div class="highlight">
+      <strong>Summary:</strong> EchoCall works 100% offline on your phone. It does not collect,
+      store on any server, sell, or share any personal data, and it does not request the
+      <code>INTERNET</code> permission.
+    </div>
+
+    <h2>1. Overview</h2>
+    <p>
+      EchoCall is a hands-free incoming caller announcer and offline voice-command assistant.
+      All caller matching, text-to-speech announcements, and voice command recognition happen
+      entirely on your Android device.
+    </p>
+
+    <h2>2. Data We Collect or Transmit</h2>
+    <p>
+      <strong>None.</strong> EchoCall has no backend servers, no user accounts, no advertising SDKs,
+      and no analytics or crash-reporting SDKs. No data ever leaves your device.
+    </p>
+
+    <h2>3. Data Stored Locally on Your Device</h2>
+    <ul>
+      <li><strong>Caller Aliases:</strong> Only the contacts or phone numbers you manually add or pick through Android's single-contact picker (<code>ACTION_PICK</code>), along with the spoken name you assign.</li>
+      <li><strong>App Preferences:</strong> Your chosen voice language, speaking speed, listen window, sensitivity, and call handling toggles.</li>
+      <li><strong>Local Diagnostic Logs:</strong> A capped ring buffer (up to 500 entries) stored strictly on your device for troubleshooting. Phone numbers are masked in logs.</li>
+    </ul>
+    <p>
+      You can delete saved callers or clear diagnostic logs inside the app at any time.
+      Uninstalling EchoCall removes all stored data permanently.
+    </p>
+
+    <h2>4. Permissions Used &amp; Why</h2>
+    <ul>
+      <li><strong>Call Screening Role &amp; Phone State (<code>READ_PHONE_STATE</code>):</strong> Detects incoming calls and whether a call is ringing, answered, or ended.</li>
+      <li><strong>Notification Access:</strong> Reads incoming call alerts (including saved contacts and optional WhatsApp/Telegram calls) so EchoCall can announce them and trigger your spoken Answer or Decline command.</li>
+      <li><strong>Microphone &amp; Foreground Service (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Used only when you explicitly turn on Hands-free mode or tap <em>Try Command</em>, listening briefly (3–8 seconds) using an on-device offline model. Audio is never recorded, saved, or uploaded.</li>
+      <li><strong>Answer Phone Calls (<code>ANSWER_PHONE_CALLS</code>):</strong> Executes your explicit spoken &ldquo;Pick up&rdquo; or &ldquo;Reject&rdquo; command on incoming cellular calls.</li>
+      <li><strong>Do Not Disturb Policy Access (<code>ACCESS_NOTIFICATION_POLICY</code>):</strong> Temporarily pauses your ringtone while speaking a caller's name, then restores your previous volume.</li>
+      <li><strong>Post Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Displays the persistent notification with a <em>Turn off</em> button while Hands-free mode is active.</li>
+    </ul>
+    <p>
+      EchoCall does <strong>not</strong> request <code>READ_CALL_LOG</code>, broad
+      <code>READ_CONTACTS</code>, <code>INTERNET</code>, or <code>AccessibilityService</code>.
+    </p>
+
+    <h2>5. Third-Party Sharing</h2>
+    <p>
+      We never sell, share, rent, or transfer any user data to third parties.
+    </p>
+
+    <h2>6. Children's Privacy</h2>
+    <p>
+      EchoCall does not knowingly collect personal information from anyone, including children.
+    </p>
+
+    <h2>7. Changes &amp; Contact</h2>
+    <p>
+      Updates to this Privacy Policy will be published on this page with an updated effective date.
+      If you have questions, contact us at <strong>YOUR_EMAIL@EXAMPLE.COM</strong>.
+    </p>
+  </main>
+  <footer>
+    &copy; 2026 NKS Digital &mdash; EchoCall
+  </footer>
+</body>
+</html>

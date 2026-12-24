@@ -11,6 +11,32 @@ interface AliasDao {
     @Query("SELECT * FROM aliases ORDER BY isVip DESC, displayName COLLATE NOCASE ASC")
     suspend fun getAll(): List<AliasEntity>
 
+    @Query(
+        """
+        SELECT * FROM aliases
+        WHERE :pattern = ''
+           OR LOWER(displayName) LIKE :pattern
+           OR LOWER(spokenAlias) LIKE :pattern
+           OR LOWER(rawPhoneNumber) LIKE :pattern
+           OR LOWER(COALESCE(normalizedE164, '')) LIKE :pattern
+        ORDER BY isVip DESC, displayName COLLATE NOCASE ASC
+        LIMIT :limit OFFSET :offset
+        """,
+    )
+    suspend fun getPage(pattern: String, limit: Int, offset: Int): List<AliasEntity>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM aliases
+        WHERE :pattern = ''
+           OR LOWER(displayName) LIKE :pattern
+           OR LOWER(spokenAlias) LIKE :pattern
+           OR LOWER(rawPhoneNumber) LIKE :pattern
+           OR LOWER(COALESCE(normalizedE164, '')) LIKE :pattern
+        """,
+    )
+    suspend fun countMatching(pattern: String): Int
+
     @Query("SELECT * FROM aliases WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): AliasEntity?
 

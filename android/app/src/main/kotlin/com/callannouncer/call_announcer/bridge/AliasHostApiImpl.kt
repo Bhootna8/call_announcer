@@ -5,6 +5,7 @@ import com.callannouncer.call_announcer.data.AliasRepository
 import com.callannouncer.call_announcer.pigeons.AliasHostApi
 import com.callannouncer.call_announcer.pigeons.AliasInput
 import com.callannouncer.call_announcer.pigeons.AliasLookupResult
+import com.callannouncer.call_announcer.pigeons.AliasPage
 import com.callannouncer.call_announcer.pigeons.AliasRecord
 import com.callannouncer.call_announcer.pigeons.FlutterError
 import com.callannouncer.call_announcer.pigeons.PickedContact
@@ -22,6 +23,24 @@ class AliasHostApiImpl(
 
     override suspend fun listAliases(): List<AliasRecord> = withContext(Dispatchers.IO) {
         aliasRepository.getAll().map { it.toPigeon() }
+    }
+
+    override suspend fun listAliasesPage(
+        query: String,
+        limit: Long,
+        offset: Long,
+    ): AliasPage = withContext(Dispatchers.IO) {
+        val page = aliasRepository.getPage(
+            query = query,
+            limit = limit.toInt(),
+            offset = offset.toInt(),
+        )
+        AliasPage(
+            items = page.items.map { it.toPigeon() },
+            totalCount = page.totalCount.toLong(),
+            offset = page.offset.toLong(),
+            hasMore = page.hasMore,
+        )
     }
 
     override suspend fun upsertAlias(input: AliasInput): AliasRecord = withContext(Dispatchers.IO) {

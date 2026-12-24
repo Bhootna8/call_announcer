@@ -1,8 +1,10 @@
+import 'package:call_announcer/core/router/app_router.dart';
 import 'package:call_announcer/features/onboarding/presentation/providers/setup_provider.dart';
 import 'package:call_announcer/generated/call_announcer_api.g.dart';
 import 'package:call_announcer/shared/widgets/app_status_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
@@ -35,19 +37,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
   @override
   Widget build(BuildContext context) {
     final healthAsync = ref.watch(setupHealthProvider);
-    final notifier = ref.read(setupHealthProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Setup'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh status',
-            onPressed: notifier.refresh,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Setup')),
       body: healthAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => AppEmptyState(
@@ -80,9 +72,9 @@ class _SetupList extends ConsumerWidget {
         AppStatusCard(
           icon: Icons.filter_alt_outlined,
           title: 'Identify unknown callers',
-          subtitle: 'Lets the app see incoming numbers without call history access.',
+          subtitle: 'Lets EchoCall see incoming numbers without call history.',
           isOk: health.callScreeningRoleHeld,
-          actionLabel: health.callScreeningRoleHeld ? 'Enabled' : 'Turn on',
+          actionLabel: health.callScreeningRoleHeld ? null : 'Turn on',
           onAction: health.callScreeningRoleHeld
               ? null
               : notifier.requestCallScreeningRole,
@@ -91,30 +83,17 @@ class _SetupList extends ConsumerWidget {
         AppStatusCard(
           icon: Icons.notifications_active_outlined,
           title: 'Read incoming call alerts',
-          subtitle: health.notificationListenerEnabled
-              ? 'Connected — captures saved contacts, WhatsApp calls, and quick actions.'
-              : 'Needed for saved contacts, WhatsApp calls, and quick actions.',
+          subtitle: 'Needed for saved contacts, WhatsApp, and quick actions.',
           isOk: health.notificationListenerEnabled,
-          actionLabel:
-              health.notificationListenerEnabled ? 'Connected' : 'Turn on',
+          actionLabel: health.notificationListenerEnabled ? null : 'Turn on',
           onAction: health.notificationListenerEnabled
-              ? () async {
-                  await notifier.rebindNotificationListener();
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Call alert reader is active — refresh requested.',
-                      ),
-                    ),
-                  );
-                }
+              ? null
               : notifier.openNotificationListenerSettings,
         ),
         if (!health.notificationListenerEnabled && health.sdkInt >= 33) ...[
           const SizedBox(height: 10),
           Card(
-            color: colorScheme.tertiaryContainer.withAlpha(180),
+            color: colorScheme.tertiaryContainer.withAlpha(190),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -129,7 +108,7 @@ class _SetupList extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'If Android shows "Restricted setting", open App Info, tap the 3 dots in the top corner, and pick "Allow restricted settings".',
+                    'If Android shows "Restricted setting", open App Info, tap the 3 dots, and pick "Allow restricted settings".',
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onTertiaryContainer,
                     ),
@@ -149,21 +128,18 @@ class _SetupList extends ConsumerWidget {
         AppStatusCard(
           icon: Icons.phone_in_talk_outlined,
           title: 'Phone status & alerts',
-          subtitle: health.telephonyMonitorActive
-              ? 'Active — detects when a call rings, connects, or ends.'
-              : 'Detects call state changes and which SIM is ringing.',
+          subtitle: 'Detects when a call rings, connects, or ends.',
           isOk: phoneReady,
-          actionLabel: phoneReady ? 'Allowed' : 'Allow',
+          actionLabel: phoneReady ? null : 'Allow',
           onAction: phoneReady ? null : notifier.requestPhase2Permissions,
         ),
         const SizedBox(height: 10),
         AppStatusCard(
           icon: Icons.mic_none_rounded,
           title: 'Microphone for voice commands',
-          subtitle:
-              'Only listens for 3–5 seconds after announcing a caller. Works offline.',
+          subtitle: 'Listens only briefly after announcing a caller.',
           isOk: health.recordAudioGranted,
-          actionLabel: health.recordAudioGranted ? 'Allowed' : 'Allow',
+          actionLabel: health.recordAudioGranted ? null : 'Allow',
           onAction: health.recordAudioGranted
               ? null
               : notifier.requestMicrophonePermission,
@@ -172,10 +148,9 @@ class _SetupList extends ConsumerWidget {
         AppStatusCard(
           icon: Icons.call_rounded,
           title: 'Answer & reject calls by voice',
-          subtitle:
-              'Lets "Pick up" and "Reject" control cellular calls reliably.',
+          subtitle: 'Lets "Pick up" and "Reject" control calls reliably.',
           isOk: health.answerPhoneCallsGranted,
-          actionLabel: health.answerPhoneCallsGranted ? 'Allowed' : 'Allow',
+          actionLabel: health.answerPhoneCallsGranted ? null : 'Allow',
           onAction: health.answerPhoneCallsGranted
               ? null
               : notifier.requestAnswerPhoneCallsPermission,
@@ -184,10 +159,9 @@ class _SetupList extends ConsumerWidget {
         AppStatusCard(
           icon: Icons.do_not_disturb_on_outlined,
           title: 'Mute ringtone while speaking',
-          subtitle:
-              'Required so the ringtone can briefly pause while announcing who is calling.',
+          subtitle: 'Briefly pauses the ringtone so names stay clear.',
           isOk: health.dndPolicyGranted,
-          actionLabel: health.dndPolicyGranted ? 'Allowed' : 'Allow',
+          actionLabel: health.dndPolicyGranted ? null : 'Allow',
           onAction: health.dndPolicyGranted
               ? null
               : notifier.openDndPolicySettings,
@@ -196,31 +170,34 @@ class _SetupList extends ConsumerWidget {
         AppStatusCard(
           icon: Icons.battery_saver_outlined,
           title: 'Keep running in background',
-          subtitle: 'Stops the phone from pausing call alerts when the screen is off.',
+          subtitle: 'Prevents Android from pausing call alerts.',
           isOk: health.ignoringBatteryOptimizations,
-          actionLabel: health.ignoringBatteryOptimizations ? 'Allowed' : 'Allow',
+          actionLabel: health.ignoringBatteryOptimizations ? null : 'Allow',
           onAction: health.ignoringBatteryOptimizations
               ? null
               : notifier.openBatteryOptimizationSettings,
         ),
         const SizedBox(height: 16),
         Card(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.lock_outline_rounded, color: colorScheme.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Your contacts and call history stay private on your phone. We only see the contacts you choose.',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: Icon(
+              Icons.bug_report_outlined,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            title: const Text('Troubleshooting & logs'),
+            subtitle: const Text('Device info, test call, and call activity'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => context.push(AppRoutes.diagnostics),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            'Your contacts and call history stay private on your phone. EchoCall only sees the contacts you choose.',
+            style: textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
             ),
           ),
         ),

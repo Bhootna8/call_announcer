@@ -2,6 +2,7 @@ import 'package:call_announcer/features/aliases/presentation/providers/aliases_p
 import 'package:call_announcer/generated/call_announcer_api.g.dart';
 import 'package:call_announcer/shared/widgets/app_sheet_header.dart';
 import 'package:call_announcer/shared/widgets/app_text_field.dart';
+import 'package:call_announcer/shared/widgets/app_troubleshoot_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -232,8 +233,16 @@ class _AliasFormSheetState extends ConsumerState<AliasFormSheet> {
                 ],
               ),
               if (_errorText != null) ...[
-                const SizedBox(height: 8),
-                Text(_errorText!, style: TextStyle(color: colorScheme.error)),
+                const SizedBox(height: 10),
+                AppTroubleshootBanner(
+                  isError: true,
+                  icon: Icons.error_outline_rounded,
+                  title: _errorText!,
+                  tips: const [
+                    'Check that the phone number contains only digits (optional leading +).',
+                    'If Contacts failed to open, you can still type the number manually.',
+                  ],
+                ),
               ],
               const SizedBox(height: 16),
               FilledButton(

@@ -129,6 +129,7 @@ class AnnouncementCoordinator(
                     sessionId = "kws-test",
                     useHeadsetMic = routed,
                     enableEchoCanceler = false,
+                    onFallbackToPhoneMic = { audioController.bluetoothRouter.clearRoute() },
                 )
             } finally {
                 withContext(NonCancellable) {
@@ -201,7 +202,7 @@ class AnnouncementCoordinator(
                 }
 
                 if (loopIndex < maxLoops) {
-                    // Briefly let the phone ring between retry announcements.
+                    // Release SCO/focus and un-duck ringtone so Loop 2 TTS can use A2DP cleanly.
                     audioController.restoreAll(reason = "between_loops", sessionId = sessionId)
                     delay(BETWEEN_LOOPS_RING_MS)
                 }
@@ -234,15 +235,13 @@ class AnnouncementCoordinator(
             if (duckRingtone) {
                 didDuck = audioController.duckRingtoneIfPermitted(sessionId)
             }
-            val routedHeadset = if (useHeadsetIfAvailable) {
-                audioController.bluetoothRouter.routeToHeadsetIfConnected()
-            } else {
-                false
-            }
-            val attrs = audioController.buildTtsAudioAttributes(useHeadsetRoute = routedHeadset)
+            // Play TTS over USAGE_MEDIA (Bluetooth A2DP / wired / speaker) WITHOUT
+            // forcing Bluetooth SCO beforehand, so MODE_RINGTONE won't redirect it to speaker.
+            val attrs = audioController.buildTtsAudioAttributes(useHeadsetRoute = useHeadsetIfAvailable)
             audioController.requestAnnouncementFocus(attrs)
+            logger.info("Audio", "TTS_ROUTE ${audioController.diagnosticRouteSummary(attrs.usage)}", sessionId)
 
-            delay(if (routedHeadset) BT_SETTLE_DELAY_MS else SPEAKER_SETTLE_DELAY_MS)
+            delay(SPEAKER_SETTLE_DELAY_MS)
 
             ttsEngine.speakAndAwait(
                 rawText = spokenText,
@@ -253,13 +252,19 @@ class AnnouncementCoordinator(
             )
 
             if (listenWindowMs > 0) {
-                delay(ECHO_COOLDOWN_DELAY_MS)
+                val routedHeadset = if (useHeadsetIfAvailable) {
+                    audioController.bluetoothRouter.routeToHeadsetIfConnected()
+                } else {
+                    false
+                }
+                delay(if (routedHeadset) BT_SETTLE_DELAY_MS else ECHO_COOLDOWN_DELAY_MS)
                 return@withLock kwsEngine.listenOnce(
                     windowMs = listenWindowMs,
                     sensitivityKey = kwsSensitivity,
                     sessionId = sessionId,
                     useHeadsetMic = routedHeadset,
                     enableEchoCanceler = !routedHeadset,
+                    onFallbackToPhoneMic = { audioController.bluetoothRouter.clearRoute() },
                 )
             }
             return@withLock null

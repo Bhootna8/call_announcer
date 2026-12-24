@@ -343,6 +343,59 @@ data class AliasRecord (
 }
 
 /**
+ * Paginated slice of saved callers returned directly by Room SQLite.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class AliasPage (
+  val items: List<AliasRecord>,
+  val totalCount: Long,
+  val offset: Long,
+  val hasMore: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): AliasPage {
+      val items = pigeonVar_list[0] as List<AliasRecord>
+      val totalCount = pigeonVar_list[1] as Long
+      val offset = pigeonVar_list[2] as Long
+      val hasMore = pigeonVar_list[3] as Boolean
+      return AliasPage(items, totalCount, offset, hasMore)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      items,
+      totalCount,
+      offset,
+      hasMore,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as AliasPage
+    return CallAnnouncerApiPigeonUtils.deepEquals(this.items, other.items) && CallAnnouncerApiPigeonUtils.deepEquals(this.totalCount, other.totalCount) && CallAnnouncerApiPigeonUtils.deepEquals(this.offset, other.offset) && CallAnnouncerApiPigeonUtils.deepEquals(this.hasMore, other.hasMore)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.items)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.totalCount)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.offset)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.hasMore)
+    return result
+  }
+  override fun toString(): String {
+    return "AliasPage(items=$items, totalCount=$totalCount, offset=$offset, hasMore=$hasMore)"
+  }
+}
+
+/**
  * Input payload for creating or updating an alias rule.
  *
  * Generated class from Pigeon that represents data sent in messages.
@@ -878,40 +931,45 @@ private open class CallAnnouncerApiPigeonCodec : StandardMessageCodec() {
       }
       131.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          AliasInput.fromList(it)
+          AliasPage.fromList(it)
         }
       }
       132.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PickedContact.fromList(it)
+          AliasInput.fromList(it)
         }
       }
       133.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          AliasLookupResult.fromList(it)
+          PickedContact.fromList(it)
         }
       }
       134.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PermissionHealth.fromList(it)
+          AliasLookupResult.fromList(it)
         }
       }
       135.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          DiagnosticLogEntry.fromList(it)
+          PermissionHealth.fromList(it)
         }
       }
       136.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          VoiceSettings.fromList(it)
+          DiagnosticLogEntry.fromList(it)
         }
       }
       137.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          VoiceEngineStatus.fromList(it)
+          VoiceSettings.fromList(it)
         }
       }
       138.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          VoiceEngineStatus.fromList(it)
+        }
+      }
+      139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           VoiceCommandTestResult.fromList(it)
         }
@@ -929,36 +987,40 @@ private open class CallAnnouncerApiPigeonCodec : StandardMessageCodec() {
         stream.write(130)
         writeValue(stream, value.toList())
       }
-      is AliasInput -> {
+      is AliasPage -> {
         stream.write(131)
         writeValue(stream, value.toList())
       }
-      is PickedContact -> {
+      is AliasInput -> {
         stream.write(132)
         writeValue(stream, value.toList())
       }
-      is AliasLookupResult -> {
+      is PickedContact -> {
         stream.write(133)
         writeValue(stream, value.toList())
       }
-      is PermissionHealth -> {
+      is AliasLookupResult -> {
         stream.write(134)
         writeValue(stream, value.toList())
       }
-      is DiagnosticLogEntry -> {
+      is PermissionHealth -> {
         stream.write(135)
         writeValue(stream, value.toList())
       }
-      is VoiceSettings -> {
+      is DiagnosticLogEntry -> {
         stream.write(136)
         writeValue(stream, value.toList())
       }
-      is VoiceEngineStatus -> {
+      is VoiceSettings -> {
         stream.write(137)
         writeValue(stream, value.toList())
       }
-      is VoiceCommandTestResult -> {
+      is VoiceEngineStatus -> {
         stream.write(138)
+        writeValue(stream, value.toList())
+      }
+      is VoiceCommandTestResult -> {
+        stream.write(139)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -1003,6 +1065,7 @@ interface SystemHostApi {
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface AliasHostApi {
   suspend fun listAliases(): List<AliasRecord>
+  suspend fun listAliasesPage(query: String, limit: Long, offset: Long): AliasPage
   suspend fun upsertAlias(input: AliasInput): AliasRecord
   suspend fun deleteAlias(id: Long)
   suspend fun setAliasEnabled(id: Long, isEnabled: Boolean)
@@ -1026,6 +1089,27 @@ interface AliasHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.listAliases())
+              } catch (exception: Throwable) {
+                CallAnnouncerApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.call_announcer.AliasHostApi.listAliasesPage$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val queryArg = args[0] as String
+            val limitArg = args[1] as Long
+            val offsetArg = args[2] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.listAliasesPage(queryArg, limitArg, offsetArg))
               } catch (exception: Throwable) {
                 CallAnnouncerApiPigeonUtils.wrapError(exception)
               }

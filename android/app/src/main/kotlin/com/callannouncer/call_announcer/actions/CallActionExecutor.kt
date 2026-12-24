@@ -199,7 +199,7 @@ class CallActionExecutor(
             logger.warn("Action", "$label canceled: ${e.message}", sessionId)
             false
         } catch (e: Throwable) {
-            logger.warn("Action", "$label failed: ${e.message}", sessionId)
+            logger.warn("Action", "$label failed (${e.javaClass.simpleName}): ${e.message}", sessionId)
             false
         }
     }
