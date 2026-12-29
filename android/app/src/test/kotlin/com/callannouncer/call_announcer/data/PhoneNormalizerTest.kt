@@ -81,4 +81,33 @@ class SpokenTextSanitizerTest {
     fun `falls back when input has only symbols`() {
         assertEquals("Unknown caller", SpokenTextSanitizer.sanitize("😀🔥!!!"))
     }
+
+    @Test
+    fun `converts long ALL-CAPS words to title case while preserving short initials`() {
+        assertEquals("Bittu Kumar", SpokenTextSanitizer.sanitize("BITTU KUMAR"))
+        assertEquals("Mom", SpokenTextSanitizer.sanitize("MOM"))
+        assertEquals("Aashish DS", SpokenTextSanitizer.sanitize("Aashish DS"))
+        assertEquals("DR Sharma", SpokenTextSanitizer.sanitize("DR SHARMA"))
+        assertEquals("DR Rahul", SpokenTextSanitizer.sanitize("DR Rahul"))
+    }
+
+    @Test
+    fun `formats call announcements naturally for Hindi and keeps English crisp`() {
+        assertEquals("Bittu Kumar का कॉल आ रहा है", SpokenTextSanitizer.formatForLocale("Bittu Kumar", "hi-IN"))
+        assertEquals("अनजान नंबर से कॉल आ रहा है", SpokenTextSanitizer.formatForLocale("Unknown caller", "hi-IN"))
+        assertEquals("प्राइवेट नंबर से कॉल आ रहा है", SpokenTextSanitizer.formatForLocale("Private caller", "hi-IN"))
+        assertEquals("Bittu Kumar", SpokenTextSanitizer.formatForLocale("Bittu Kumar", "en-IN"))
+    }
+
+    @Test
+    fun `formats unsaved raw phone numbers by mode while preserving contact names`() {
+        assertEquals("Unknown caller", SpokenTextSanitizer.formatUnsavedNumber("91 91353 39651", "unknown"))
+        assertEquals("Caller ending 9 6 5 1", SpokenTextSanitizer.formatUnsavedNumber("91 91353 39651", "last_4"))
+        assertEquals("91 91353 39651", SpokenTextSanitizer.formatUnsavedNumber("91 91353 39651", "full"))
+        assertEquals("Amit", SpokenTextSanitizer.formatUnsavedNumber("Amit", "unknown"))
+        assertEquals(
+            "अंतिम 9 6 5 1 से कॉल आ रहा है",
+            SpokenTextSanitizer.formatForLocale("Caller ending 9 6 5 1", "hi-IN"),
+        )
+    }
 }

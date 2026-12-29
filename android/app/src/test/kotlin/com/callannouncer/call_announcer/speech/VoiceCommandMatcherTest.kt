@@ -42,6 +42,10 @@ class VoiceCommandMatcherTest {
         assertTrue(boosted[2] > quiet[2])
         assertTrue(boosted[2] <= 0.98f)
 
+        val distantQuiet = floatArrayOf(0.01f, -0.01f, 0.008f)
+        val distantBoosted = VoiceCommandMatcher.applyBoundedGain(distantQuiet, distantQuiet.size)
+        assertTrue(distantBoosted[0] > distantQuiet[0])
+
         val silenceFloor = floatArrayOf(0.001f, -0.001f, 0.0f)
         val unchanged = VoiceCommandMatcher.applyBoundedGain(silenceFloor, silenceFloor.size)
         assertEquals(0.001f, unchanged[0], 0.0001f)

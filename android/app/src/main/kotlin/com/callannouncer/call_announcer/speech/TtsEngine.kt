@@ -140,12 +140,18 @@ class TtsEngine(
         speechRate: Double,
         audioAttributes: AudioAttributes,
         sessionId: String? = null,
+        formatAsCallAnnouncement: Boolean = false,
     ): Boolean {
         if (!ensureReady()) return false
         val engine = tts ?: return false
-        val text = SpokenTextSanitizer.sanitize(rawText)
+        val sanitized = SpokenTextSanitizer.sanitize(rawText)
 
-        applyBestLocale(engine, languageTag, sessionId)
+        val resolvedTag = applyBestLocale(engine, languageTag, sessionId)
+        val text = if (formatAsCallAnnouncement) {
+            SpokenTextSanitizer.formatForLocale(sanitized, resolvedTag)
+        } else {
+            sanitized
+        }
         engine.setSpeechRate(speechRate.toFloat().coerceIn(0.6f, 1.8f))
         engine.setAudioAttributes(audioAttributes)
 
@@ -187,7 +193,7 @@ class TtsEngine(
         }
     }
 
-    private fun applyBestLocale(engine: TextToSpeech, requestedTag: String, sessionId: String?) {
+    private fun applyBestLocale(engine: TextToSpeech, requestedTag: String, sessionId: String?): String {
         val candidates = listOf(requestedTag, "en-IN", "en-US").distinct()
         for (tag in candidates) {
             val locale = Locale.forLanguageTag(tag)
@@ -197,9 +203,10 @@ class TtsEngine(
                 if (tag != requestedTag) {
                     logger.warn("TTS", "Language $requestedTag unavailable -> fell back to $tag", sessionId)
                 }
-                return
+                return tag
             }
         }
+        return "en-US"
     }
 
     companion object {

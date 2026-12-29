@@ -215,6 +215,15 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
               label: '${(widget.settings.kwsListenWindowMs / 1000).round()}s',
               onChanged: (v) => widget.onSave(_withKws(windowMs: v.round())),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Beep before listening'),
+              subtitle: const Text(
+                'Plays a short cue right as the mic opens.',
+              ),
+              value: widget.settings.listenChimeEnabled,
+              onChanged: (v) => widget.onSave(_withKws(listenChimeEnabled: v)),
+            ),
             const SizedBox(height: 6),
             OutlinedButton.icon(
               onPressed: _isListening ? null : _runMicTest,
@@ -237,7 +246,11 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
     );
   }
 
-  VoiceSettings _withKws({int? windowMs, String? sensitivity}) {
+  VoiceSettings _withKws({
+    int? windowMs,
+    String? sensitivity,
+    bool? listenChimeEnabled,
+  }) {
     final base = widget.settings;
     return VoiceSettings(
       isMasterEnabled: base.isMasterEnabled,
@@ -251,6 +264,8 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
       voipEnabled: base.voipEnabled,
       kwsListenWindowMs: windowMs ?? base.kwsListenWindowMs,
       kwsSensitivity: sensitivity ?? base.kwsSensitivity,
+      listenChimeEnabled: listenChimeEnabled ?? base.listenChimeEnabled,
+      unsavedNumberMode: base.unsavedNumberMode,
     );
   }
 }

@@ -720,7 +720,11 @@ data class VoiceSettings (
   val voipEnabled: Boolean,
   val kwsListenWindowMs: Long,
   /** One of: "strict", "balanced", "sensitive". */
-  val kwsSensitivity: String
+  val kwsSensitivity: String,
+  /** Plays a brief chime right before opening the voice command mic window. */
+  val listenChimeEnabled: Boolean,
+  /** One of: "full", "last_4", "unknown". */
+  val unsavedNumberMode: String
 )
  {
   companion object {
@@ -736,7 +740,9 @@ data class VoiceSettings (
       val voipEnabled = pigeonVar_list[8] as Boolean
       val kwsListenWindowMs = pigeonVar_list[9] as Long
       val kwsSensitivity = pigeonVar_list[10] as String
-      return VoiceSettings(isMasterEnabled, ttsLanguageTag, ttsSpeechRate, respectSilentMode, allowVipInSilent, duckRingtoneEnabled, bluetoothOnly, maxAnnounceLoops, voipEnabled, kwsListenWindowMs, kwsSensitivity)
+      val listenChimeEnabled = pigeonVar_list[11] as Boolean
+      val unsavedNumberMode = pigeonVar_list[12] as String
+      return VoiceSettings(isMasterEnabled, ttsLanguageTag, ttsSpeechRate, respectSilentMode, allowVipInSilent, duckRingtoneEnabled, bluetoothOnly, maxAnnounceLoops, voipEnabled, kwsListenWindowMs, kwsSensitivity, listenChimeEnabled, unsavedNumberMode)
     }
   }
   fun toList(): List<Any?> {
@@ -752,6 +758,8 @@ data class VoiceSettings (
       voipEnabled,
       kwsListenWindowMs,
       kwsSensitivity,
+      listenChimeEnabled,
+      unsavedNumberMode,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -762,7 +770,7 @@ data class VoiceSettings (
       return true
     }
     val other = other as VoiceSettings
-    return CallAnnouncerApiPigeonUtils.deepEquals(this.isMasterEnabled, other.isMasterEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsLanguageTag, other.ttsLanguageTag) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsSpeechRate, other.ttsSpeechRate) && CallAnnouncerApiPigeonUtils.deepEquals(this.respectSilentMode, other.respectSilentMode) && CallAnnouncerApiPigeonUtils.deepEquals(this.allowVipInSilent, other.allowVipInSilent) && CallAnnouncerApiPigeonUtils.deepEquals(this.duckRingtoneEnabled, other.duckRingtoneEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.bluetoothOnly, other.bluetoothOnly) && CallAnnouncerApiPigeonUtils.deepEquals(this.maxAnnounceLoops, other.maxAnnounceLoops) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipEnabled, other.voipEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsListenWindowMs, other.kwsListenWindowMs) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsSensitivity, other.kwsSensitivity)
+    return CallAnnouncerApiPigeonUtils.deepEquals(this.isMasterEnabled, other.isMasterEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsLanguageTag, other.ttsLanguageTag) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsSpeechRate, other.ttsSpeechRate) && CallAnnouncerApiPigeonUtils.deepEquals(this.respectSilentMode, other.respectSilentMode) && CallAnnouncerApiPigeonUtils.deepEquals(this.allowVipInSilent, other.allowVipInSilent) && CallAnnouncerApiPigeonUtils.deepEquals(this.duckRingtoneEnabled, other.duckRingtoneEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.bluetoothOnly, other.bluetoothOnly) && CallAnnouncerApiPigeonUtils.deepEquals(this.maxAnnounceLoops, other.maxAnnounceLoops) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipEnabled, other.voipEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsListenWindowMs, other.kwsListenWindowMs) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsSensitivity, other.kwsSensitivity) && CallAnnouncerApiPigeonUtils.deepEquals(this.listenChimeEnabled, other.listenChimeEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.unsavedNumberMode, other.unsavedNumberMode)
   }
 
   override fun hashCode(): Int {
@@ -778,10 +786,12 @@ data class VoiceSettings (
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.voipEnabled)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.kwsListenWindowMs)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.kwsSensitivity)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.listenChimeEnabled)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.unsavedNumberMode)
     return result
   }
   override fun toString(): String {
-    return "VoiceSettings(isMasterEnabled=$isMasterEnabled, ttsLanguageTag=$ttsLanguageTag, ttsSpeechRate=$ttsSpeechRate, respectSilentMode=$respectSilentMode, allowVipInSilent=$allowVipInSilent, duckRingtoneEnabled=$duckRingtoneEnabled, bluetoothOnly=$bluetoothOnly, maxAnnounceLoops=$maxAnnounceLoops, voipEnabled=$voipEnabled, kwsListenWindowMs=$kwsListenWindowMs, kwsSensitivity=$kwsSensitivity)"
+    return "VoiceSettings(isMasterEnabled=$isMasterEnabled, ttsLanguageTag=$ttsLanguageTag, ttsSpeechRate=$ttsSpeechRate, respectSilentMode=$respectSilentMode, allowVipInSilent=$allowVipInSilent, duckRingtoneEnabled=$duckRingtoneEnabled, bluetoothOnly=$bluetoothOnly, maxAnnounceLoops=$maxAnnounceLoops, voipEnabled=$voipEnabled, kwsListenWindowMs=$kwsListenWindowMs, kwsSensitivity=$kwsSensitivity, listenChimeEnabled=$listenChimeEnabled, unsavedNumberMode=$unsavedNumberMode)"
   }
 }
 

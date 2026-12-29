@@ -43,6 +43,8 @@ data class AppSettingsEntity(
     val allowVipInSilent: Boolean = false,
     val duckRingtoneEnabled: Boolean = true,
     val bluetoothOnly: Boolean = false,
+    val listenChimeEnabled: Boolean = true,
+    val unsavedNumberMode: String = "last_4",
 ) {
     companion object {
         const val SINGLETON_ID = 1

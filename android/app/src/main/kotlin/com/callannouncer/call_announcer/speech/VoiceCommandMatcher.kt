@@ -66,10 +66,10 @@ object VoiceCommandMatcher {
             if (absVal > peak) peak = absVal
         }
         // Leave ultra-quiet noise floor and already-loud speech untouched.
-        if (peak < 0.015f || peak >= 0.45f) {
+        if (peak < 0.008f || peak >= 0.45f) {
             return if (count == samples.size) samples else samples.copyOf(count)
         }
-        val targetPeak = 0.65f
+        val targetPeak = 0.72f
         val gain = (targetPeak / peak).coerceIn(1.0f, maxGain)
         val out = FloatArray(count)
         for (i in 0 until count) {

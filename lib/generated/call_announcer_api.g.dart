@@ -702,6 +702,8 @@ class VoiceSettings {
     required this.voipEnabled,
     required this.kwsListenWindowMs,
     required this.kwsSensitivity,
+    required this.listenChimeEnabled,
+    required this.unsavedNumberMode,
   });
 
   bool isMasterEnabled;
@@ -727,6 +729,12 @@ class VoiceSettings {
   /// One of: "strict", "balanced", "sensitive".
   String kwsSensitivity;
 
+  /// Plays a brief chime right before opening the voice command mic window.
+  bool listenChimeEnabled;
+
+  /// One of: "full", "last_4", "unknown".
+  String unsavedNumberMode;
+
   List<Object?> _toList() {
     return <Object?>[
       isMasterEnabled,
@@ -740,6 +748,8 @@ class VoiceSettings {
       voipEnabled,
       kwsListenWindowMs,
       kwsSensitivity,
+      listenChimeEnabled,
+      unsavedNumberMode,
     ];
   }
 
@@ -760,6 +770,8 @@ class VoiceSettings {
       voipEnabled: result[8]! as bool,
       kwsListenWindowMs: result[9]! as int,
       kwsSensitivity: result[10]! as String,
+      listenChimeEnabled: result[11]! as bool,
+      unsavedNumberMode: result[12]! as String,
     );
   }
 
@@ -772,7 +784,7 @@ class VoiceSettings {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(isMasterEnabled, other.isMasterEnabled) && _deepEquals(ttsLanguageTag, other.ttsLanguageTag) && _deepEquals(ttsSpeechRate, other.ttsSpeechRate) && _deepEquals(respectSilentMode, other.respectSilentMode) && _deepEquals(allowVipInSilent, other.allowVipInSilent) && _deepEquals(duckRingtoneEnabled, other.duckRingtoneEnabled) && _deepEquals(bluetoothOnly, other.bluetoothOnly) && _deepEquals(maxAnnounceLoops, other.maxAnnounceLoops) && _deepEquals(voipEnabled, other.voipEnabled) && _deepEquals(kwsListenWindowMs, other.kwsListenWindowMs) && _deepEquals(kwsSensitivity, other.kwsSensitivity);
+    return _deepEquals(isMasterEnabled, other.isMasterEnabled) && _deepEquals(ttsLanguageTag, other.ttsLanguageTag) && _deepEquals(ttsSpeechRate, other.ttsSpeechRate) && _deepEquals(respectSilentMode, other.respectSilentMode) && _deepEquals(allowVipInSilent, other.allowVipInSilent) && _deepEquals(duckRingtoneEnabled, other.duckRingtoneEnabled) && _deepEquals(bluetoothOnly, other.bluetoothOnly) && _deepEquals(maxAnnounceLoops, other.maxAnnounceLoops) && _deepEquals(voipEnabled, other.voipEnabled) && _deepEquals(kwsListenWindowMs, other.kwsListenWindowMs) && _deepEquals(kwsSensitivity, other.kwsSensitivity) && _deepEquals(listenChimeEnabled, other.listenChimeEnabled) && _deepEquals(unsavedNumberMode, other.unsavedNumberMode);
   }
 
   @override
@@ -781,7 +793,7 @@ class VoiceSettings {
 
   @override
   String toString() {
-    return 'VoiceSettings(isMasterEnabled: $isMasterEnabled, ttsLanguageTag: $ttsLanguageTag, ttsSpeechRate: $ttsSpeechRate, respectSilentMode: $respectSilentMode, allowVipInSilent: $allowVipInSilent, duckRingtoneEnabled: $duckRingtoneEnabled, bluetoothOnly: $bluetoothOnly, maxAnnounceLoops: $maxAnnounceLoops, voipEnabled: $voipEnabled, kwsListenWindowMs: $kwsListenWindowMs, kwsSensitivity: $kwsSensitivity)';
+    return 'VoiceSettings(isMasterEnabled: $isMasterEnabled, ttsLanguageTag: $ttsLanguageTag, ttsSpeechRate: $ttsSpeechRate, respectSilentMode: $respectSilentMode, allowVipInSilent: $allowVipInSilent, duckRingtoneEnabled: $duckRingtoneEnabled, bluetoothOnly: $bluetoothOnly, maxAnnounceLoops: $maxAnnounceLoops, voipEnabled: $voipEnabled, kwsListenWindowMs: $kwsListenWindowMs, kwsSensitivity: $kwsSensitivity, listenChimeEnabled: $listenChimeEnabled, unsavedNumberMode: $unsavedNumberMode)';
   }
 }
 

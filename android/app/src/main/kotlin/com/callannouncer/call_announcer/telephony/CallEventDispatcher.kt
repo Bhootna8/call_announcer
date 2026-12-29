@@ -173,6 +173,7 @@ class CallEventDispatcher(
                         isVoip = session.isVoip,
                         isOffhook = isOffhook,
                         isSimulated = isSimulated,
+                        isMatchedAlias = matched != null,
                         actionsProvider = {
                             getNotificationActions(
                                 notificationKey = session.notificationKey,

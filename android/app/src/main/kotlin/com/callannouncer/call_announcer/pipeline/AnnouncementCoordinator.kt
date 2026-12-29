@@ -5,6 +5,7 @@ import com.callannouncer.call_announcer.audio.AnnounceDecision
 import com.callannouncer.call_announcer.audio.AnnouncePolicy
 import com.callannouncer.call_announcer.audio.AudioController
 import com.callannouncer.call_announcer.data.SettingsRepository
+import com.callannouncer.call_announcer.data.SpokenTextSanitizer
 import com.callannouncer.call_announcer.logging.DiagnosticLogger
 import com.callannouncer.call_announcer.speech.KwsListenOutcome
 import com.callannouncer.call_announcer.speech.SherpaOnnxKwsEngine
@@ -57,6 +58,7 @@ class AnnouncementCoordinator(
         isVoip: Boolean,
         isOffhook: Boolean,
         isSimulated: Boolean,
+        isMatchedAlias: Boolean = false,
         actionsProvider: () -> NotificationCallActions?,
     ) {
         activeJob?.cancel()
@@ -79,16 +81,22 @@ class AnnouncementCoordinator(
                 return@launch
             }
 
+            val effectiveSpokenText = if (!isMatchedAlias) {
+                SpokenTextSanitizer.formatUnsavedNumber(spokenText, settings.unsavedNumberMode)
+            } else {
+                spokenText
+            }
             val maxLoops = if (isSimulated) 1 else settings.maxAnnounceLoops.coerceIn(1, 3)
             runCallLoop(
                 sessionId = sessionId,
-                spokenText = spokenText,
+                spokenText = effectiveSpokenText,
                 languageTag = settings.ttsLanguageTag,
                 speechRate = settings.ttsSpeechRate,
                 duckRingtone = settings.duckRingtoneEnabled,
                 useHeadsetIfAvailable = hasHeadset,
                 listenWindowMs = settings.kwsListenWindowMs,
                 kwsSensitivity = settings.kwsSensitivity,
+                listenChimeEnabled = settings.listenChimeEnabled,
                 maxLoops = maxLoops,
                 isVoip = isVoip,
                 isSimulated = isSimulated,
@@ -109,11 +117,13 @@ class AnnouncementCoordinator(
             useHeadsetIfAvailable = hasHeadset,
             listenWindowMs = 0,
             kwsSensitivity = settings.kwsSensitivity,
+            listenChimeEnabled = false,
             restoreAtEnd = true,
         )
     }
 
     suspend fun testVoiceCommand(windowMs: Int, sensitivity: String): KwsListenOutcome {
+        val settings = settingsRepository.get()
         val hasHeadset = audioController.bluetoothRouter.findConnectedHeadset() != null
         return sessionMutex.withLock {
             val routed = if (hasHeadset) {
@@ -123,6 +133,10 @@ class AnnouncementCoordinator(
             }
             try {
                 if (routed) delay(BT_SETTLE_DELAY_MS)
+                if (settings.listenChimeEnabled) {
+                    audioController.playListenStartChime()
+                    delay(CHIME_SETTLE_DELAY_MS)
+                }
                 kwsEngine.listenOnce(
                     windowMs = windowMs,
                     sensitivityKey = sensitivity,
@@ -151,6 +165,7 @@ class AnnouncementCoordinator(
             useHeadsetIfAvailable = hasHeadset,
             listenWindowMs = 4_000,
             kwsSensitivity = settings.kwsSensitivity,
+            listenChimeEnabled = settings.listenChimeEnabled,
             restoreAtEnd = true,
         ) ?: KwsListenOutcome.Cancelled
     }
@@ -164,6 +179,7 @@ class AnnouncementCoordinator(
         useHeadsetIfAvailable: Boolean,
         listenWindowMs: Int,
         kwsSensitivity: String,
+        listenChimeEnabled: Boolean,
         maxLoops: Int,
         isVoip: Boolean,
         isSimulated: Boolean,
@@ -182,6 +198,7 @@ class AnnouncementCoordinator(
                     useHeadsetIfAvailable = useHeadsetIfAvailable,
                     listenWindowMs = listenWindowMs,
                     kwsSensitivity = kwsSensitivity,
+                    listenChimeEnabled = listenChimeEnabled,
                     restoreAtEnd = false,
                 )
 
@@ -228,6 +245,7 @@ class AnnouncementCoordinator(
         useHeadsetIfAvailable: Boolean,
         listenWindowMs: Int,
         kwsSensitivity: String,
+        listenChimeEnabled: Boolean,
         restoreAtEnd: Boolean,
     ): KwsListenOutcome? = sessionMutex.withLock {
         var didDuck = false
@@ -249,6 +267,7 @@ class AnnouncementCoordinator(
                 speechRate = speechRate,
                 audioAttributes = attrs,
                 sessionId = sessionId,
+                formatAsCallAnnouncement = sessionId != "preview" && sessionId != "echo-test",
             )
 
             if (listenWindowMs > 0) {
@@ -258,6 +277,10 @@ class AnnouncementCoordinator(
                     false
                 }
                 delay(if (routedHeadset) BT_SETTLE_DELAY_MS else ECHO_COOLDOWN_DELAY_MS)
+                if (listenChimeEnabled) {
+                    audioController.playListenStartChime()
+                    delay(CHIME_SETTLE_DELAY_MS)
+                }
                 return@withLock kwsEngine.listenOnce(
                     windowMs = listenWindowMs,
                     sensitivityKey = kwsSensitivity,
@@ -282,6 +305,7 @@ class AnnouncementCoordinator(
         private const val SPEAKER_SETTLE_DELAY_MS = 150L
         private const val BT_SETTLE_DELAY_MS = 450L
         private const val ECHO_COOLDOWN_DELAY_MS = 250L
+        private const val CHIME_SETTLE_DELAY_MS = 100L
         private const val BETWEEN_LOOPS_RING_MS = 1_500L
         private const val RESTORE_TAIL_DELAY_MS = 120L
     }

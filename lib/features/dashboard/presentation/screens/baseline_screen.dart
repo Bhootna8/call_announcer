@@ -123,6 +123,8 @@ class _QuickControlsCard extends ConsumerWidget {
       voipEnabled: settings.voipEnabled,
       kwsListenWindowMs: settings.kwsListenWindowMs,
       kwsSensitivity: settings.kwsSensitivity,
+      listenChimeEnabled: settings.listenChimeEnabled,
+      unsavedNumberMode: settings.unsavedNumberMode,
     );
     return ref.read(voiceSettingsProvider.notifier).updateSettings(next);
   }

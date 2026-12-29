@@ -119,10 +119,32 @@ object SpokenTextSanitizer {
 
         val collapsed = WHITESPACE_REGEX.replace(filtered, " ").trim()
         if (collapsed.isEmpty()) return fallback
-        return if (collapsed.length <= MAX_LENGTH) {
+        val capped = if (collapsed.length <= MAX_LENGTH) {
             collapsed
         } else {
             collapsed.substring(0, MAX_LENGTH).trimEnd()
+        }
+        return normalizeAllCapsWords(capped)
+    }
+
+    /**
+     * Converts ALL-CAPS words of length >= 3 (e.g. "BITTU KUMAR" -> "Bittu Kumar",
+     * "MOM" -> "Mom") so Android TTS pronounces them as words instead of spelling
+     * them letter-by-letter as acronyms. Short 1-2 letter initials (e.g. "DS", "HR")
+     * and mixed-case words (e.g. "Aashish") are preserved as-is.
+     */
+    private fun normalizeAllCapsWords(text: String): String {
+        return text.split(' ').joinToString(" ") { word ->
+            val letters = word.filter { it.isLetter() }
+            val hasCaseDistinction = letters.any { it.isUpperCase() || it.isLowerCase() }
+            val isAllUpper = letters.length >= 3 && hasCaseDistinction && letters.all { !it.isLowerCase() }
+            if (isAllUpper) {
+                word.lowercase(Locale.ROOT).replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase(Locale.ROOT) else ch.toString()
+                }
+            } else {
+                word
+            }
         }
     }
 
@@ -130,5 +152,61 @@ object SpokenTextSanitizer {
         if (input.isNullOrBlank()) return null
         val cleaned = sanitize(input, fallback = "").lowercase(Locale.ROOT)
         return cleaned.ifEmpty { null }
+    }
+
+    /**
+     * Returns true when the text represents a raw phone number (no letters, >= 7 digits)
+     * rather than a human contact name like "Amit" or "Bittu Kumar".
+     */
+    fun isPhoneNumberLike(input: String?): Boolean {
+        if (input.isNullOrBlank()) return false
+        if (input.any { it.isLetter() }) return false
+        val digitCount = input.count { it.isDigit() }
+        return digitCount >= 7
+    }
+
+    /**
+     * Shortens unsaved raw phone numbers according to the user's preference:
+     * - "unknown" -> "Unknown caller"
+     * - "last_4"  -> "Caller ending 9 6 5 1" (fast digit readout)
+     * - "full"    -> full sanitized number
+     * Non-number contact names (e.g. "Amit") are always preserved.
+     */
+    fun formatUnsavedNumber(text: String, mode: String): String {
+        if (!isPhoneNumberLike(text)) return sanitize(text)
+        return when (mode.trim().lowercase(Locale.ROOT)) {
+            "unknown" -> "Unknown caller"
+            "full" -> sanitize(text)
+            else -> {
+                val last4 = text.filter { it.isDigit() }.takeLast(4)
+                if (last4.length == 4) {
+                    "Caller ending ${last4.toCharArray().joinToString(" ")}"
+                } else {
+                    "Unknown caller"
+                }
+            }
+        }
+    }
+
+    /**
+     * Formats an already-sanitized caller name into a natural announcement phrase
+     * for the resolved TTS locale. Keeps English announcements short and snappy
+     * for faster voice-command response; adds a natural Hindi frame for hi-IN.
+     */
+    fun formatForLocale(sanitizedName: String, resolvedLanguageTag: String): String {
+        val name = sanitizedName.trim().ifEmpty { "Unknown caller" }
+        if (resolvedLanguageTag.startsWith("hi", ignoreCase = true)) {
+            val lower = name.lowercase(Locale.ROOT)
+            return when {
+                lower == "unknown caller" || lower == "unknown number" -> "अनजान नंबर से कॉल आ रहा है"
+                lower == "private caller" -> "प्राइवेट नंबर से कॉल आ रहा है"
+                lower.startsWith("caller ending ") -> {
+                    val digits = name.substringAfter("ending ").trim()
+                    "अंतिम $digits से कॉल आ रहा है"
+                }
+                else -> "$name का कॉल आ रहा है"
+            }
+        }
+        return name
     }
 }

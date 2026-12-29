@@ -62,6 +62,18 @@
             android:foregroundServiceType="microphone"
             android:exported="false" />
 
+        <!-- 1-tap Quick Settings Tile to toggle EchoCall announcements from the shade. -->
+        <service
+            android:name=".service.EchoCallTileService"
+            android:label="${appName}"
+            android:icon="@android:drawable/ic_btn_speak_now"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

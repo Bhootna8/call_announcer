@@ -45,6 +45,8 @@ class VoiceSettingsHostApiImpl(
                 voipEnabled = settings.voipEnabled,
                 kwsListenWindowMs = settings.kwsListenWindowMs.toInt(),
                 kwsSensitivity = settings.kwsSensitivity,
+                listenChimeEnabled = settings.listenChimeEnabled,
+                unsavedNumberMode = settings.unsavedNumberMode,
             ).toPigeon()
         }
 
@@ -132,6 +134,8 @@ class VoiceSettingsHostApiImpl(
         voipEnabled = voipEnabled,
         kwsListenWindowMs = kwsListenWindowMs.toLong(),
         kwsSensitivity = kwsSensitivity,
+        listenChimeEnabled = listenChimeEnabled,
+        unsavedNumberMode = unsavedNumberMode,
     )
 
     private fun KwsListenOutcome.toPigeon(): VoiceCommandTestResult = when (this) {

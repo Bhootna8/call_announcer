@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.ToneGenerator
 import com.callannouncer.call_announcer.data.AudioSnapshot
 import com.callannouncer.call_announcer.data.AudioSnapshotStore
 import com.callannouncer.call_announcer.logging.DiagnosticLogger
@@ -245,6 +246,23 @@ class AudioController(
             } catch (_: Throwable) {
                 // Best effort.
             }
+        }
+    }
+
+    /**
+     * Plays a brief, crisp cue right before opening the voice-command mic window
+     * so the user knows the exact moment to speak (zero extra audio assets).
+     */
+    fun playListenStartChime() {
+        var tg: ToneGenerator? = null
+        try {
+            tg = ToneGenerator(AudioManager.STREAM_ALARM, 60)
+            tg.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
+            Thread.sleep(100L)
+        } catch (_: Throwable) {
+            // Best-effort audio cue; never block KWS.
+        } finally {
+            runCatching { tg?.release() }
         }
     }
 

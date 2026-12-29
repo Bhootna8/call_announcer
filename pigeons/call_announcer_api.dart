@@ -190,6 +190,8 @@ class VoiceSettings {
     required this.voipEnabled,
     required this.kwsListenWindowMs,
     required this.kwsSensitivity,
+    required this.listenChimeEnabled,
+    required this.unsavedNumberMode,
   });
 
   final bool isMasterEnabled;
@@ -205,6 +207,12 @@ class VoiceSettings {
 
   /// One of: "strict", "balanced", "sensitive".
   final String kwsSensitivity;
+
+  /// Plays a brief chime right before opening the voice command mic window.
+  final bool listenChimeEnabled;
+
+  /// One of: "full", "last_4", "unknown".
+  final String unsavedNumberMode;
 }
 
 /// Live status of the device's voice engine and connected audio route.

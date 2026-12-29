@@ -109,6 +109,8 @@ void main() {
       voipEnabled: false,
       kwsListenWindowMs: 4000,
       kwsSensitivity: 'balanced',
+      listenChimeEnabled: true,
+      unsavedNumberMode: 'last_4',
     );
     final fakeVoiceStatus = VoiceEngineStatus(
       ready: true,

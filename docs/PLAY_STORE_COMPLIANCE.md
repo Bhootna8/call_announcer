@@ -44,9 +44,10 @@
    - *Microphone & Foreground Service (Microphone):* Activated only when you explicitly turn on Hands-Free Mode or tap **Try Command**, and listens only in short 3–8 second windows using an on-device offline model. Audio is never recorded, saved, or uploaded.
    - *Answer Phone Calls:* Lets EchoCall answer or reject a ringing cellular call when you say `"Pick up"` or `"Reject"`.
    - *Do Not Disturb Policy Access:* Temporarily pauses the ringtone while speaking a caller's name, then restores your previous volume.
-5. **Third-Party Sharing:** We never sell, share, or transfer any user data to third parties.
-6. **Children's Privacy:** EchoCall does not knowingly collect personal information from anyone, including children.
-7. **Changes & Contact:** Updates to this policy will be posted at this URL. Questions: `YOUR_EMAIL@EXAMPLE.COM`.
+5. **Optional Purchases (Google Play Billing):** If you buy an optional one-time upgrade (*EchoCall Pro*) or leave a tip, payment is handled directly by Google Play. EchoCall never sees, collects, or stores your card details or billing address.
+6. **Third-Party Sharing:** We never sell, share, or transfer any user data to third parties.
+7. **Children's Privacy:** EchoCall does not knowingly collect personal information from anyone, including children.
+8. **Changes & Contact:** Updates to this policy will be posted at this URL. Questions: `YOUR_EMAIL@EXAMPLE.COM`.
 
 ---
 

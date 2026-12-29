@@ -3,6 +3,7 @@ import 'package:call_announcer/features/settings/presentation/widgets/voice_comm
 import 'package:call_announcer/features/settings/presentation/widgets/voice_preview_card.dart';
 import 'package:call_announcer/generated/call_announcer_api.g.dart';
 import 'package:call_announcer/shared/widgets/app_status_card.dart';
+import 'package:call_announcer/shared/widgets/app_troubleshoot_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -106,6 +107,37 @@ class _SettingsBody extends ConsumerWidget {
                     );
                   }).toList(),
                 ),
+                if (settings.ttsLanguageTag == 'hi-IN') ...[
+                  const SizedBox(height: 12),
+                  AppTroubleshootBanner(
+                    isError:
+                        statusAsync.value?.missingSelectedLanguage ?? false,
+                    icon: (statusAsync.value?.missingSelectedLanguage ?? false)
+                        ? Icons.download_outlined
+                        : Icons.translate_rounded,
+                    title: (statusAsync.value?.missingSelectedLanguage ?? false)
+                        ? 'Hindi voice pack needed'
+                        : 'How to enable Hindi voice',
+                    tips: const [
+                      'Tap "Open Speech Settings" below → Install voice data.',
+                      'Download Hindi (India) for offline announcements.',
+                      'If Hindi sounds robotic, set "Speech Services by Google" as your default engine.',
+                      'Hindi announces "<name> का कॉल आ रहा है". Voice commands stay in English.',
+                    ],
+                    actionLabel: 'Open Speech Settings',
+                    onAction: () => ref
+                        .read(voiceSettingsProvider.notifier)
+                        .openTtsInstallSettings(),
+                  ),
+                ] else if (settings.ttsLanguageTag == 'en-US') ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tip: English (India) or Hindi pronounces Indian names more naturally.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 Text(
                   'Speaking speed (${settings.ttsSpeechRate.toStringAsFixed(1)}×)',
@@ -134,6 +166,27 @@ class _SettingsBody extends ConsumerWidget {
                       onSelected: (_) => _save(
                         ref,
                         _copy(settings, maxAnnounceLoops: count),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                Text('Unsaved numbers', style: textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: const [
+                    ('last_4', 'Last 4 digits'),
+                    ('unknown', 'Say "Unknown"'),
+                    ('full', 'Full number'),
+                  ].map((item) {
+                    return ChoiceChip(
+                      label: Text(item.$2),
+                      selected: settings.unsavedNumberMode == item.$1,
+                      onSelected: (_) => _save(
+                        ref,
+                        _copy(settings, unsavedNumberMode: item.$1),
                       ),
                     );
                   }).toList(),
@@ -209,6 +262,7 @@ class _SettingsBody extends ConsumerWidget {
     bool? bluetoothOnly,
     int? maxAnnounceLoops,
     bool? voipEnabled,
+    String? unsavedNumberMode,
   }) {
     return VoiceSettings(
       isMasterEnabled: isMasterEnabled ?? base.isMasterEnabled,
@@ -222,6 +276,8 @@ class _SettingsBody extends ConsumerWidget {
       voipEnabled: voipEnabled ?? base.voipEnabled,
       kwsListenWindowMs: base.kwsListenWindowMs,
       kwsSensitivity: base.kwsSensitivity,
+      listenChimeEnabled: base.listenChimeEnabled,
+      unsavedNumberMode: unsavedNumberMode ?? base.unsavedNumberMode,
     );
   }
 }

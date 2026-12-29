@@ -31,6 +31,7 @@ class HandsFreeGuardService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as? CallAnnouncerApplication
         if (intent?.action == ACTION_STOP) {
+            setWanted(this, false)
             app?.container?.logger?.info("FGS", "HandsFreeGuardService stopped by user")
             stopSelf()
             return START_NOT_STICKY
@@ -56,6 +57,7 @@ class HandsFreeGuardService : Service() {
             }
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
             isRunning = true
+            setWanted(this, true)
             app?.container?.logger?.info("FGS", "HandsFreeGuardService active (WIU mic ready)")
         } catch (e: Throwable) {
             isRunning = false
@@ -117,10 +119,38 @@ class HandsFreeGuardService : Service() {
         private const val CHANNEL_ID = "hands_free_guard_channel"
         private const val NOTIFICATION_ID = 4201
         private const val ACTION_STOP = "com.callannouncer.action.STOP_HANDS_FREE"
+        private const val PREFS_NAME = "hands_free_prefs"
+        private const val KEY_WANTED = "hands_free_wanted"
 
         @Volatile
         var isRunning: Boolean = false
             private set
+
+        fun isWanted(context: Context): Boolean {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_WANTED, false)
+        }
+
+        private fun setWanted(context: Context, wanted: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_WANTED, wanted)
+                .commit()
+        }
+
+        /**
+         * Safely restarts the microphone FGS from a visible Activity (legal WIU state
+         * on Android 14-17) if the user previously turned Hands-free mode on and the OS
+         * stopped it during sleep or reboot.
+         */
+        fun resumeIfWanted(context: Context) {
+            if (!isWanted(context) || isRunning) return
+            val started = start(context)
+            if (started) {
+                (context.applicationContext as? CallAnnouncerApplication)
+                    ?.container?.logger?.info("FGS", "Auto-resumed Hands-free mode on app open")
+            }
+        }
 
         fun start(context: Context): Boolean {
             val hasMic = ContextCompat.checkSelfPermission(
@@ -133,6 +163,7 @@ class HandsFreeGuardService : Service() {
             val intent = Intent(context, HandsFreeGuardService::class.java)
             return try {
                 ContextCompat.startForegroundService(context, intent)
+                setWanted(context, true)
                 true
             } catch (_: Throwable) {
                 false
@@ -140,6 +171,7 @@ class HandsFreeGuardService : Service() {
         }
 
         fun stop(context: Context) {
+            setWanted(context, false)
             val intent = Intent(context, HandsFreeGuardService::class.java).apply {
                 action = ACTION_STOP
             }

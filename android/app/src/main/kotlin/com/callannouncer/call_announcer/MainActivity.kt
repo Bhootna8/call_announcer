@@ -24,6 +24,7 @@ import com.callannouncer.call_announcer.pigeons.PickedContact
 import com.callannouncer.call_announcer.pigeons.SetupHostApi
 import com.callannouncer.call_announcer.pigeons.SystemHostApi
 import com.callannouncer.call_announcer.pigeons.VoiceSettingsHostApi
+import com.callannouncer.call_announcer.service.HandsFreeGuardService
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.CancellableContinuation
@@ -90,6 +91,11 @@ class MainActivity : FlutterActivity(), SetupActivityBridge {
         VoiceSettingsHostApi.setUp(messenger, null)
         DiagnosticsHostApi.setUp(messenger, null)
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        HandsFreeGuardService.resumeIfWanted(this)
     }
 
     override fun onDestroy() {
