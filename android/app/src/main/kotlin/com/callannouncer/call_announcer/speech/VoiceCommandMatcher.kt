@@ -39,41 +39,41 @@ object VoiceCommandMatcher {
         return when (key?.trim()?.lowercase()) {
             "strict" -> KwsSensitivityConfig(
                 key = "strict",
-                keywordsScore = 1.4f,
-                keywordsThreshold = 0.32f,
+                keywordsScore = 1.5f,
+                keywordsThreshold = 0.30f,
             )
             "sensitive" -> KwsSensitivityConfig(
                 key = "sensitive",
-                keywordsScore = 2.2f,
-                keywordsThreshold = 0.14f,
+                keywordsScore = 2.4f,
+                keywordsThreshold = 0.12f,
             )
             else -> KwsSensitivityConfig(
                 key = "balanced",
-                keywordsScore = 1.7f,
-                keywordsThreshold = 0.22f,
+                keywordsScore = 2.0f,
+                keywordsThreshold = 0.18f,
             )
         }
     }
 
     /**
-     * Applies gentle, bounded software gain (up to 8x) to quiet mic chunks
-     * (including quiet Bluetooth earbuds) while ignoring pure noise floor and clipping.
+     * Applies gentle, bounded software gain (up to 3.5x) to quiet mic chunks
+     * while preserving headroom so normal speech never clips into Zipformer.
      */
-    fun applyBoundedGain(samples: FloatArray, count: Int, maxGain: Float = 8.0f): FloatArray {
+    fun applyBoundedGain(samples: FloatArray, count: Int, maxGain: Float = 3.5f): FloatArray {
         var peak = 0f
         for (i in 0 until count) {
             val absVal = kotlin.math.abs(samples[i])
             if (absVal > peak) peak = absVal
         }
-        // Leave ultra-quiet noise floor and already-loud speech untouched.
-        if (peak < 0.008f || peak >= 0.45f) {
+        // Leave ultra-quiet noise floor and already-clear speech untouched.
+        if (peak < 0.01f || peak >= 0.25f) {
             return if (count == samples.size) samples else samples.copyOf(count)
         }
-        val targetPeak = 0.72f
+        val targetPeak = 0.35f
         val gain = (targetPeak / peak).coerceIn(1.0f, maxGain)
         val out = FloatArray(count)
         for (i in 0 until count) {
-            out[i] = (samples[i] * gain).coerceIn(-0.98f, 0.98f)
+            out[i] = (samples[i] * gain).coerceIn(-0.95f, 0.95f)
         }
         return out
     }

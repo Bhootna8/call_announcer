@@ -46,6 +46,7 @@ class AliasRecord {
     required this.voipDisplayName,
     required this.isEnabled,
     required this.isVip,
+    required this.readMessages,
     required this.updatedAtMs,
   });
 
@@ -58,6 +59,7 @@ class AliasRecord {
   final String? voipDisplayName;
   final bool isEnabled;
   final bool isVip;
+  final bool readMessages;
   final int updatedAtMs;
 }
 
@@ -86,6 +88,7 @@ class AliasInput {
     required this.voipDisplayName,
     required this.isEnabled,
     required this.isVip,
+    required this.readMessages,
   });
 
   /// Null to create a new alias; non-null to update an existing alias.
@@ -96,6 +99,7 @@ class AliasInput {
   final String? voipDisplayName;
   final bool isEnabled;
   final bool isVip;
+  final bool readMessages;
 }
 
 /// Single contact returned by Android Contact Picker (no READ_CONTACTS needed).
@@ -192,6 +196,14 @@ class VoiceSettings {
     required this.kwsSensitivity,
     required this.listenChimeEnabled,
     required this.unsavedNumberMode,
+    required this.messageAnnounceEnabled,
+    required this.messageReadBody,
+    required this.messageHeadsetOnly,
+    required this.messageVipOnly,
+    required this.messageSkipOtp,
+    required this.messageMuteGroups,
+    required this.messageCooldownSeconds,
+    required this.messageAllowedApps,
   });
 
   final bool isMasterEnabled;
@@ -213,6 +225,30 @@ class VoiceSettings {
 
   /// One of: "full", "last_4", "unknown".
   final String unsavedNumberMode;
+
+  /// Master switch for optional message notifications announcer (v1.1).
+  final bool messageAnnounceEnabled;
+
+  /// True to speak sender + message body; false for sender name only.
+  final bool messageReadBody;
+
+  /// True to read messages only when a headset/Bluetooth audio device is connected.
+  final bool messageHeadsetOnly;
+
+  /// True to announce messages only from callers with readMessages enabled in Callers.
+  final bool messageVipOnly;
+
+  /// True to skip OTPs, verification codes, and banking alert messages.
+  final bool messageSkipOtp;
+
+  /// True to ignore group chat notifications.
+  final bool messageMuteGroups;
+
+  /// Minimum seconds between spoken announcements from the same sender/conversation.
+  final int messageCooldownSeconds;
+
+  /// Comma-separated allowed messenger package names (e.g. com.whatsapp,org.telegram.messenger).
+  final String messageAllowedApps;
 }
 
 /// Live status of the device's voice engine and connected audio route.

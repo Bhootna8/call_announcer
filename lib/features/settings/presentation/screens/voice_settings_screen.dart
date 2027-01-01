@@ -1,4 +1,5 @@
 import 'package:call_announcer/features/settings/presentation/providers/voice_settings_provider.dart';
+import 'package:call_announcer/features/settings/presentation/widgets/message_settings_card.dart';
 import 'package:call_announcer/features/settings/presentation/widgets/voice_commands_card.dart';
 import 'package:call_announcer/features/settings/presentation/widgets/voice_preview_card.dart';
 import 'package:call_announcer/generated/call_announcer_api.g.dart';
@@ -247,6 +248,11 @@ class _SettingsBody extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        MessageSettingsCard(
+          settings: settings,
+          onSave: (next) => _save(ref, next),
+        ),
       ],
     );
   }
@@ -278,6 +284,14 @@ class _SettingsBody extends ConsumerWidget {
       kwsSensitivity: base.kwsSensitivity,
       listenChimeEnabled: base.listenChimeEnabled,
       unsavedNumberMode: unsavedNumberMode ?? base.unsavedNumberMode,
+      messageAnnounceEnabled: base.messageAnnounceEnabled,
+      messageReadBody: base.messageReadBody,
+      messageHeadsetOnly: base.messageHeadsetOnly,
+      messageVipOnly: base.messageVipOnly,
+      messageSkipOtp: base.messageSkipOtp,
+      messageMuteGroups: base.messageMuteGroups,
+      messageCooldownSeconds: base.messageCooldownSeconds,
+      messageAllowedApps: base.messageAllowedApps,
     );
   }
 }

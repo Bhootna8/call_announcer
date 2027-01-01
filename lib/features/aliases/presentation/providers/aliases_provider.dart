@@ -135,6 +135,7 @@ class AliasesNotifier extends AsyncNotifier<AliasListState> {
         voipDisplayName: item.voipDisplayName,
         isEnabled: isEnabled,
         isVip: item.isVip,
+        readMessages: item.readMessages,
         updatedAtMs: item.updatedAtMs,
       );
     }).toList();

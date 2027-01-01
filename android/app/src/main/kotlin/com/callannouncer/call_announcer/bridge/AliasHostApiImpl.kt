@@ -53,6 +53,7 @@ class AliasHostApiImpl(
                 voipDisplayName = input.voipDisplayName,
                 isEnabled = input.isEnabled,
                 isVip = input.isVip,
+                readMessages = input.readMessages,
             )
             saved.toPigeon()
         } catch (e: IllegalArgumentException) {
@@ -93,6 +94,7 @@ class AliasHostApiImpl(
         voipDisplayName = voipDisplayName,
         isEnabled = isEnabled,
         isVip = isVip,
+        readMessages = readMessages,
         updatedAtMs = updatedAtMs,
     )
 }

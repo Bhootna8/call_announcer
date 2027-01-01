@@ -105,6 +105,29 @@ class AnnouncementCoordinator(
         }
     }
 
+    fun announceForMessage(
+        sessionId: String,
+        spokenText: String,
+        languageTag: String,
+        speechRate: Double,
+        useHeadsetIfAvailable: Boolean,
+    ) {
+        scope.launch {
+            runSinglePass(
+                sessionId = sessionId,
+                spokenText = spokenText,
+                languageTag = languageTag,
+                speechRate = speechRate,
+                duckRingtone = false,
+                useHeadsetIfAvailable = useHeadsetIfAvailable,
+                listenWindowMs = 0,
+                kwsSensitivity = "balanced",
+                listenChimeEnabled = false,
+                restoreAtEnd = true,
+            )
+        }
+    }
+
     suspend fun previewVoice(spokenText: String, testRingtoneDuck: Boolean) {
         val settings = settingsRepository.get()
         val hasHeadset = audioController.bluetoothRouter.findConnectedHeadset() != null
@@ -267,7 +290,9 @@ class AnnouncementCoordinator(
                 speechRate = speechRate,
                 audioAttributes = attrs,
                 sessionId = sessionId,
-                formatAsCallAnnouncement = sessionId != "preview" && sessionId != "echo-test",
+                formatAsCallAnnouncement = sessionId != "preview" &&
+                    sessionId != "echo-test" &&
+                    !sessionId.startsWith("msg-"),
             )
 
             if (listenWindowMs > 0) {

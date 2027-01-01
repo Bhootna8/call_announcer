@@ -21,6 +21,14 @@ class SettingsRepository(
         kwsSensitivity: String,
         listenChimeEnabled: Boolean = true,
         unsavedNumberMode: String = "last_4",
+        messageAnnounceEnabled: Boolean = false,
+        messageReadBody: Boolean = false,
+        messageHeadsetOnly: Boolean = true,
+        messageVipOnly: Boolean = true,
+        messageSkipOtp: Boolean = true,
+        messageMuteGroups: Boolean = true,
+        messageCooldownSeconds: Int = 20,
+        messageAllowedApps: String = AppSettingsEntity.DEFAULT_MESSAGE_APPS,
     ): AppSettingsEntity {
         val current = get()
         val safeSensitivity = when (kwsSensitivity.trim().lowercase()) {
@@ -31,6 +39,12 @@ class SettingsRepository(
             "full", "unknown" -> unsavedNumberMode.trim().lowercase()
             else -> "last_4"
         }
+        val cleanAllowedApps = messageAllowedApps
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .joinToString(",")
         val updated = current.copy(
             id = AppSettingsEntity.SINGLETON_ID,
             isMasterEnabled = isMasterEnabled,
@@ -46,6 +60,14 @@ class SettingsRepository(
             kwsSensitivity = safeSensitivity,
             listenChimeEnabled = listenChimeEnabled,
             unsavedNumberMode = safeUnsavedMode,
+            messageAnnounceEnabled = messageAnnounceEnabled,
+            messageReadBody = messageReadBody,
+            messageHeadsetOnly = messageHeadsetOnly,
+            messageVipOnly = messageVipOnly,
+            messageSkipOtp = messageSkipOtp,
+            messageMuteGroups = messageMuteGroups,
+            messageCooldownSeconds = messageCooldownSeconds.coerceIn(0, 120),
+            messageAllowedApps = cleanAllowedApps,
         )
         settingsDao.upsert(updated)
         return updated

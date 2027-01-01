@@ -68,6 +68,7 @@ void main() {
           voipDisplayName: 'mom',
           isEnabled: true,
           isVip: true,
+          readMessages: false,
           updatedAtMs: 0,
         ),
       ],
@@ -111,6 +112,15 @@ void main() {
       kwsSensitivity: 'balanced',
       listenChimeEnabled: true,
       unsavedNumberMode: 'last_4',
+      messageAnnounceEnabled: false,
+      messageReadBody: false,
+      messageHeadsetOnly: true,
+      messageVipOnly: true,
+      messageSkipOtp: true,
+      messageMuteGroups: true,
+      messageCooldownSeconds: 20,
+      messageAllowedApps:
+          'com.whatsapp,com.whatsapp.w4b,org.telegram.messenger,com.google.android.apps.messaging',
     );
     final fakeVoiceStatus = VoiceEngineStatus(
       ready: true,

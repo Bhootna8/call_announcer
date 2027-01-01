@@ -72,7 +72,7 @@
 - **Not a default dialer:** Does not replace the Phone app or request `READ_CALL_LOG`.
 
 ### C. `NotificationListenerService` (Prominent Disclosure Recommended)
-- **Why it is required:** `CallScreeningService` omits saved contacts without broad `READ_CONTACTS`, and VoIP apps (WhatsApp/Telegram) do not pass through `CallScreeningService`. Reading incoming `CATEGORY_CALL` notifications lets EchoCall announce saved contacts and optional VoIP calls without requesting `READ_CONTACTS` or `READ_CALL_LOG`.
+- **Why it is required:** `CallScreeningService` omits saved contacts without broad `READ_CONTACTS`, and VoIP apps (WhatsApp/Telegram) do not pass through `CallScreeningService`. Reading incoming `CATEGORY_CALL` notifications lets EchoCall announce saved contacts and optional VoIP calls without requesting `READ_CONTACTS` or `READ_CALL_LOG`. When users explicitly enable the optional *Read incoming messages* setting (off by default), EchoCall also announces selected messenger notifications locally with headset-only, selected-callers-only, group-mute, cooldown, and OTP/bank-alert skip guardrails. Message contents are never saved, logged, or transmitted.
 
 ---
 

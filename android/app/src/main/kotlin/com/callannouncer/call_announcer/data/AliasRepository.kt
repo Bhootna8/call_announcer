@@ -55,6 +55,7 @@ class AliasRepository(
         voipDisplayName: String?,
         isEnabled: Boolean,
         isVip: Boolean,
+        readMessages: Boolean = false,
     ): AliasEntity {
         val cleanDisplay = displayName.trim()
         require(cleanDisplay.isNotEmpty()) { "Display name cannot be empty." }
@@ -83,6 +84,7 @@ class AliasRepository(
                 voipDisplayName = normalizedVoip,
                 isEnabled = isEnabled,
                 isVip = isVip,
+                readMessages = readMessages,
                 updatedAtMs = now,
             )
             aliasDao.update(updated)
@@ -98,6 +100,7 @@ class AliasRepository(
             voipDisplayName = normalizedVoip,
             isEnabled = isEnabled,
             isVip = isVip,
+            readMessages = readMessages,
             createdAtMs = now,
             updatedAtMs = now,
         )

@@ -266,6 +266,14 @@ class _VoiceCommandsCardState extends ConsumerState<VoiceCommandsCard> {
       kwsSensitivity: sensitivity ?? base.kwsSensitivity,
       listenChimeEnabled: listenChimeEnabled ?? base.listenChimeEnabled,
       unsavedNumberMode: base.unsavedNumberMode,
+      messageAnnounceEnabled: base.messageAnnounceEnabled,
+      messageReadBody: base.messageReadBody,
+      messageHeadsetOnly: base.messageHeadsetOnly,
+      messageVipOnly: base.messageVipOnly,
+      messageSkipOtp: base.messageSkipOtp,
+      messageMuteGroups: base.messageMuteGroups,
+      messageCooldownSeconds: base.messageCooldownSeconds,
+      messageAllowedApps: base.messageAllowedApps,
     );
   }
 }

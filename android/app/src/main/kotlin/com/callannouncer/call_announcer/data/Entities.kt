@@ -23,6 +23,7 @@ data class AliasEntity(
     val voipDisplayName: String?,
     val isEnabled: Boolean = true,
     val isVip: Boolean = false,
+    val readMessages: Boolean = false,
     val createdAtMs: Long,
     val updatedAtMs: Long,
 )
@@ -45,9 +46,19 @@ data class AppSettingsEntity(
     val bluetoothOnly: Boolean = false,
     val listenChimeEnabled: Boolean = true,
     val unsavedNumberMode: String = "last_4",
+    val messageAnnounceEnabled: Boolean = false,
+    val messageReadBody: Boolean = false,
+    val messageHeadsetOnly: Boolean = true,
+    val messageVipOnly: Boolean = true,
+    val messageSkipOtp: Boolean = true,
+    val messageMuteGroups: Boolean = true,
+    val messageCooldownSeconds: Int = 20,
+    val messageAllowedApps: String = DEFAULT_MESSAGE_APPS,
 ) {
     companion object {
         const val SINGLETON_ID = 1
+        const val DEFAULT_MESSAGE_APPS =
+            "com.whatsapp,com.whatsapp.w4b,org.telegram.messenger,com.google.android.apps.messaging"
     }
 }
 

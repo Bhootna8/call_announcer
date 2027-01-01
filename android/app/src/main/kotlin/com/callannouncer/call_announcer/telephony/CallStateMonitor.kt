@@ -10,7 +10,6 @@ import android.telephony.TelephonyManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.callannouncer.call_announcer.logging.DiagnosticLogger
-import java.util.concurrent.Executors
 
 /**
  * Monitors cellular call lifecycle (IDLE / RINGING / OFFHOOK) without requesting READ_CALL_LOG.
@@ -23,7 +22,6 @@ class CallStateMonitor(
 ) {
     private val telephonyManager =
         context.applicationContext.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-    private val executor = Executors.newSingleThreadExecutor()
 
     private var telephonyCallback: TelephonyCallback? = null
     @Suppress("DEPRECATION")
@@ -63,7 +61,7 @@ class CallStateMonitor(
                 onStateChanged(mapState(state))
             }
         }
-        tm.registerTelephonyCallback(executor, cb)
+        tm.registerTelephonyCallback(context.mainExecutor, cb)
         telephonyCallback = cb
     }
 

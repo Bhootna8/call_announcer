@@ -125,6 +125,14 @@ class _QuickControlsCard extends ConsumerWidget {
       kwsSensitivity: settings.kwsSensitivity,
       listenChimeEnabled: settings.listenChimeEnabled,
       unsavedNumberMode: settings.unsavedNumberMode,
+      messageAnnounceEnabled: settings.messageAnnounceEnabled,
+      messageReadBody: settings.messageReadBody,
+      messageHeadsetOnly: settings.messageHeadsetOnly,
+      messageVipOnly: settings.messageVipOnly,
+      messageSkipOtp: settings.messageSkipOtp,
+      messageMuteGroups: settings.messageMuteGroups,
+      messageCooldownSeconds: settings.messageCooldownSeconds,
+      messageAllowedApps: settings.messageAllowedApps,
     );
     return ref.read(voiceSettingsProvider.notifier).updateSettings(next);
   }

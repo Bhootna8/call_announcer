@@ -181,11 +181,11 @@ class SherpaOnnxKwsEngine(
 
             try {
                 // Prioritize headset mic (VOICE_COMMUNICATION) when earbuds are connected;
-                // otherwise use MIC (avoids near-field suppression of VOICE_RECOGNITION on Moto/MTK).
+                // otherwise use VOICE_RECOGNITION (flat response, no forced OEM AGC/NS per Android CDD).
                 val audioSource = if (useHeadsetMic) {
                     MediaRecorder.AudioSource.VOICE_COMMUNICATION
                 } else {
-                    MediaRecorder.AudioSource.MIC
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION
                 }
                 audioRecord = AudioRecord(
                     audioSource,
@@ -206,15 +206,9 @@ class SherpaOnnxKwsEngine(
                         }
                     }.getOrNull()
                 }
-                // Enable AGC on phone MIC only; Bluetooth earbuds already apply DSP/gain
-                // and stacking Android AGC with software gain can clip SCO speech.
-                if (!useHeadsetMic && AutomaticGainControl.isAvailable()) {
-                    gainControl = runCatching {
-                        AutomaticGainControl.create(audioRecord.audioSessionId)?.apply {
-                            enabled = true
-                        }
-                    }.getOrNull()
-                }
+                // Intentionally do NOT attach AutomaticGainControl:
+                // On Moto/MediaTek Android 15-16, hardware AGC drives raw PCM to peak=1.000
+                // (hard clipping) which destroys Zipformer log-Mel features and forces shouting.
 
                 audioRecord.startRecording()
                 if (audioRecord.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
@@ -373,7 +367,7 @@ class SherpaOnnxKwsEngine(
     companion object {
         private const val SAMPLE_RATE = 16_000
         private const val CHUNK_SAMPLES = 1_600 // 100ms chunks
-        private const val SILENCE_BLOCK_ABORT_MS = 700L
+        private const val SILENCE_BLOCK_ABORT_MS = 1_200L
         private const val HEADSET_SILENCE_ABORT_MS = 1_500L
         private const val ENCODER_ASSET = "kws/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
         private const val DECODER_ASSET = "kws/decoder-epoch-12-avg-2-chunk-16-left-64.onnx"

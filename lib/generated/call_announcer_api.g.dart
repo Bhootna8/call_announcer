@@ -190,6 +190,7 @@ class AliasRecord {
     this.voipDisplayName,
     required this.isEnabled,
     required this.isVip,
+    required this.readMessages,
     required this.updatedAtMs,
   });
 
@@ -211,6 +212,8 @@ class AliasRecord {
 
   bool isVip;
 
+  bool readMessages;
+
   int updatedAtMs;
 
   List<Object?> _toList() {
@@ -224,6 +227,7 @@ class AliasRecord {
       voipDisplayName,
       isEnabled,
       isVip,
+      readMessages,
       updatedAtMs,
     ];
   }
@@ -243,7 +247,8 @@ class AliasRecord {
       voipDisplayName: result[6] as String?,
       isEnabled: result[7]! as bool,
       isVip: result[8]! as bool,
-      updatedAtMs: result[9]! as int,
+      readMessages: result[9]! as bool,
+      updatedAtMs: result[10]! as int,
     );
   }
 
@@ -256,7 +261,7 @@ class AliasRecord {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(displayName, other.displayName) && _deepEquals(spokenAlias, other.spokenAlias) && _deepEquals(rawPhoneNumber, other.rawPhoneNumber) && _deepEquals(normalizedE164, other.normalizedE164) && _deepEquals(lastTenDigits, other.lastTenDigits) && _deepEquals(voipDisplayName, other.voipDisplayName) && _deepEquals(isEnabled, other.isEnabled) && _deepEquals(isVip, other.isVip) && _deepEquals(updatedAtMs, other.updatedAtMs);
+    return _deepEquals(id, other.id) && _deepEquals(displayName, other.displayName) && _deepEquals(spokenAlias, other.spokenAlias) && _deepEquals(rawPhoneNumber, other.rawPhoneNumber) && _deepEquals(normalizedE164, other.normalizedE164) && _deepEquals(lastTenDigits, other.lastTenDigits) && _deepEquals(voipDisplayName, other.voipDisplayName) && _deepEquals(isEnabled, other.isEnabled) && _deepEquals(isVip, other.isVip) && _deepEquals(readMessages, other.readMessages) && _deepEquals(updatedAtMs, other.updatedAtMs);
   }
 
   @override
@@ -265,7 +270,7 @@ class AliasRecord {
 
   @override
   String toString() {
-    return 'AliasRecord(id: $id, displayName: $displayName, spokenAlias: $spokenAlias, rawPhoneNumber: $rawPhoneNumber, normalizedE164: $normalizedE164, lastTenDigits: $lastTenDigits, voipDisplayName: $voipDisplayName, isEnabled: $isEnabled, isVip: $isVip, updatedAtMs: $updatedAtMs)';
+    return 'AliasRecord(id: $id, displayName: $displayName, spokenAlias: $spokenAlias, rawPhoneNumber: $rawPhoneNumber, normalizedE164: $normalizedE164, lastTenDigits: $lastTenDigits, voipDisplayName: $voipDisplayName, isEnabled: $isEnabled, isVip: $isVip, readMessages: $readMessages, updatedAtMs: $updatedAtMs)';
   }
 }
 
@@ -340,6 +345,7 @@ class AliasInput {
     this.voipDisplayName,
     required this.isEnabled,
     required this.isVip,
+    required this.readMessages,
   });
 
   /// Null to create a new alias; non-null to update an existing alias.
@@ -357,6 +363,8 @@ class AliasInput {
 
   bool isVip;
 
+  bool readMessages;
+
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -366,6 +374,7 @@ class AliasInput {
       voipDisplayName,
       isEnabled,
       isVip,
+      readMessages,
     ];
   }
 
@@ -382,6 +391,7 @@ class AliasInput {
       voipDisplayName: result[4] as String?,
       isEnabled: result[5]! as bool,
       isVip: result[6]! as bool,
+      readMessages: result[7]! as bool,
     );
   }
 
@@ -394,7 +404,7 @@ class AliasInput {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(id, other.id) && _deepEquals(displayName, other.displayName) && _deepEquals(spokenAlias, other.spokenAlias) && _deepEquals(rawPhoneNumber, other.rawPhoneNumber) && _deepEquals(voipDisplayName, other.voipDisplayName) && _deepEquals(isEnabled, other.isEnabled) && _deepEquals(isVip, other.isVip);
+    return _deepEquals(id, other.id) && _deepEquals(displayName, other.displayName) && _deepEquals(spokenAlias, other.spokenAlias) && _deepEquals(rawPhoneNumber, other.rawPhoneNumber) && _deepEquals(voipDisplayName, other.voipDisplayName) && _deepEquals(isEnabled, other.isEnabled) && _deepEquals(isVip, other.isVip) && _deepEquals(readMessages, other.readMessages);
   }
 
   @override
@@ -403,7 +413,7 @@ class AliasInput {
 
   @override
   String toString() {
-    return 'AliasInput(id: $id, displayName: $displayName, spokenAlias: $spokenAlias, rawPhoneNumber: $rawPhoneNumber, voipDisplayName: $voipDisplayName, isEnabled: $isEnabled, isVip: $isVip)';
+    return 'AliasInput(id: $id, displayName: $displayName, spokenAlias: $spokenAlias, rawPhoneNumber: $rawPhoneNumber, voipDisplayName: $voipDisplayName, isEnabled: $isEnabled, isVip: $isVip, readMessages: $readMessages)';
   }
 }
 
@@ -704,6 +714,14 @@ class VoiceSettings {
     required this.kwsSensitivity,
     required this.listenChimeEnabled,
     required this.unsavedNumberMode,
+    required this.messageAnnounceEnabled,
+    required this.messageReadBody,
+    required this.messageHeadsetOnly,
+    required this.messageVipOnly,
+    required this.messageSkipOtp,
+    required this.messageMuteGroups,
+    required this.messageCooldownSeconds,
+    required this.messageAllowedApps,
   });
 
   bool isMasterEnabled;
@@ -735,6 +753,30 @@ class VoiceSettings {
   /// One of: "full", "last_4", "unknown".
   String unsavedNumberMode;
 
+  /// Master switch for optional message notifications announcer (v1.1).
+  bool messageAnnounceEnabled;
+
+  /// True to speak sender + message body; false for sender name only.
+  bool messageReadBody;
+
+  /// True to read messages only when a headset/Bluetooth audio device is connected.
+  bool messageHeadsetOnly;
+
+  /// True to announce messages only from callers with readMessages enabled in Callers.
+  bool messageVipOnly;
+
+  /// True to skip OTPs, verification codes, and banking alert messages.
+  bool messageSkipOtp;
+
+  /// True to ignore group chat notifications.
+  bool messageMuteGroups;
+
+  /// Minimum seconds between spoken announcements from the same sender/conversation.
+  int messageCooldownSeconds;
+
+  /// Comma-separated allowed messenger package names (e.g. com.whatsapp,org.telegram.messenger).
+  String messageAllowedApps;
+
   List<Object?> _toList() {
     return <Object?>[
       isMasterEnabled,
@@ -750,6 +792,14 @@ class VoiceSettings {
       kwsSensitivity,
       listenChimeEnabled,
       unsavedNumberMode,
+      messageAnnounceEnabled,
+      messageReadBody,
+      messageHeadsetOnly,
+      messageVipOnly,
+      messageSkipOtp,
+      messageMuteGroups,
+      messageCooldownSeconds,
+      messageAllowedApps,
     ];
   }
 
@@ -772,6 +822,14 @@ class VoiceSettings {
       kwsSensitivity: result[10]! as String,
       listenChimeEnabled: result[11]! as bool,
       unsavedNumberMode: result[12]! as String,
+      messageAnnounceEnabled: result[13]! as bool,
+      messageReadBody: result[14]! as bool,
+      messageHeadsetOnly: result[15]! as bool,
+      messageVipOnly: result[16]! as bool,
+      messageSkipOtp: result[17]! as bool,
+      messageMuteGroups: result[18]! as bool,
+      messageCooldownSeconds: result[19]! as int,
+      messageAllowedApps: result[20]! as String,
     );
   }
 
@@ -784,7 +842,7 @@ class VoiceSettings {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(isMasterEnabled, other.isMasterEnabled) && _deepEquals(ttsLanguageTag, other.ttsLanguageTag) && _deepEquals(ttsSpeechRate, other.ttsSpeechRate) && _deepEquals(respectSilentMode, other.respectSilentMode) && _deepEquals(allowVipInSilent, other.allowVipInSilent) && _deepEquals(duckRingtoneEnabled, other.duckRingtoneEnabled) && _deepEquals(bluetoothOnly, other.bluetoothOnly) && _deepEquals(maxAnnounceLoops, other.maxAnnounceLoops) && _deepEquals(voipEnabled, other.voipEnabled) && _deepEquals(kwsListenWindowMs, other.kwsListenWindowMs) && _deepEquals(kwsSensitivity, other.kwsSensitivity) && _deepEquals(listenChimeEnabled, other.listenChimeEnabled) && _deepEquals(unsavedNumberMode, other.unsavedNumberMode);
+    return _deepEquals(isMasterEnabled, other.isMasterEnabled) && _deepEquals(ttsLanguageTag, other.ttsLanguageTag) && _deepEquals(ttsSpeechRate, other.ttsSpeechRate) && _deepEquals(respectSilentMode, other.respectSilentMode) && _deepEquals(allowVipInSilent, other.allowVipInSilent) && _deepEquals(duckRingtoneEnabled, other.duckRingtoneEnabled) && _deepEquals(bluetoothOnly, other.bluetoothOnly) && _deepEquals(maxAnnounceLoops, other.maxAnnounceLoops) && _deepEquals(voipEnabled, other.voipEnabled) && _deepEquals(kwsListenWindowMs, other.kwsListenWindowMs) && _deepEquals(kwsSensitivity, other.kwsSensitivity) && _deepEquals(listenChimeEnabled, other.listenChimeEnabled) && _deepEquals(unsavedNumberMode, other.unsavedNumberMode) && _deepEquals(messageAnnounceEnabled, other.messageAnnounceEnabled) && _deepEquals(messageReadBody, other.messageReadBody) && _deepEquals(messageHeadsetOnly, other.messageHeadsetOnly) && _deepEquals(messageVipOnly, other.messageVipOnly) && _deepEquals(messageSkipOtp, other.messageSkipOtp) && _deepEquals(messageMuteGroups, other.messageMuteGroups) && _deepEquals(messageCooldownSeconds, other.messageCooldownSeconds) && _deepEquals(messageAllowedApps, other.messageAllowedApps);
   }
 
   @override
@@ -793,7 +851,7 @@ class VoiceSettings {
 
   @override
   String toString() {
-    return 'VoiceSettings(isMasterEnabled: $isMasterEnabled, ttsLanguageTag: $ttsLanguageTag, ttsSpeechRate: $ttsSpeechRate, respectSilentMode: $respectSilentMode, allowVipInSilent: $allowVipInSilent, duckRingtoneEnabled: $duckRingtoneEnabled, bluetoothOnly: $bluetoothOnly, maxAnnounceLoops: $maxAnnounceLoops, voipEnabled: $voipEnabled, kwsListenWindowMs: $kwsListenWindowMs, kwsSensitivity: $kwsSensitivity, listenChimeEnabled: $listenChimeEnabled, unsavedNumberMode: $unsavedNumberMode)';
+    return 'VoiceSettings(isMasterEnabled: $isMasterEnabled, ttsLanguageTag: $ttsLanguageTag, ttsSpeechRate: $ttsSpeechRate, respectSilentMode: $respectSilentMode, allowVipInSilent: $allowVipInSilent, duckRingtoneEnabled: $duckRingtoneEnabled, bluetoothOnly: $bluetoothOnly, maxAnnounceLoops: $maxAnnounceLoops, voipEnabled: $voipEnabled, kwsListenWindowMs: $kwsListenWindowMs, kwsSensitivity: $kwsSensitivity, listenChimeEnabled: $listenChimeEnabled, unsavedNumberMode: $unsavedNumberMode, messageAnnounceEnabled: $messageAnnounceEnabled, messageReadBody: $messageReadBody, messageHeadsetOnly: $messageHeadsetOnly, messageVipOnly: $messageVipOnly, messageSkipOtp: $messageSkipOtp, messageMuteGroups: $messageMuteGroups, messageCooldownSeconds: $messageCooldownSeconds, messageAllowedApps: $messageAllowedApps)';
   }
 }
 

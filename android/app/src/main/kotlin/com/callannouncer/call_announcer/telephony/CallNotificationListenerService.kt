@@ -7,6 +7,8 @@ import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.callannouncer.call_announcer.CallAnnouncerApplication
+import com.callannouncer.call_announcer.messaging.MessageNotificationParser
+import com.callannouncer.call_announcer.messaging.ParsedMessageNotification
 
 /**
  * Captures incoming call notifications for:
@@ -35,8 +37,10 @@ class CallNotificationListenerService : NotificationListenerService() {
         }
 
         val isCategoryCall = notification.category == Notification.CATEGORY_CALL
+        val isCategoryMessage = notification.category == Notification.CATEGORY_MESSAGE
 
         if (!isCategoryCall && !CallNotificationParser.isRelevantPackage(pkg)) {
+            maybeDispatchMessage(sbn, pkg, notification, isCategoryMessage, app)
             return
         }
 
@@ -106,6 +110,8 @@ class CallNotificationListenerService : NotificationListenerService() {
                     "NLS",
                     "Skipped non-ringing call notif pkg=$pkg type=$callType hang=${extraHangUpIntent != null} actions=$actionTitles",
                 )
+            } else {
+                maybeDispatchMessage(sbn, pkg, notification, isCategoryMessage, app)
             }
             return
         }
@@ -160,6 +166,69 @@ class CallNotificationListenerService : NotificationListenerService() {
         val key = sbn?.key ?: return
         val app = application as? CallAnnouncerApplication ?: return
         app.container.callEventDispatcher.onNotificationRemoved(key)
+    }
+
+    private fun maybeDispatchMessage(
+        sbn: StatusBarNotification,
+        pkg: String,
+        notification: Notification,
+        isCategoryMessage: Boolean,
+        app: CallAnnouncerApplication,
+    ) {
+        val isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        if (!MessageNotificationParser.isRelevantMessageNotification(
+                packageName = pkg,
+                isCategoryMessage = isCategoryMessage,
+                isGroupSummary = isGroupSummary,
+                isOngoing = isOngoing,
+            )
+        ) {
+            return
+        }
+
+        val extras = notification.extras ?: return
+        val rawTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val rawText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
+        val rawBigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
+        val conversationTitle = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.trim()
+        val isGroup = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) ||
+            (!conversationTitle.isNullOrEmpty() && !conversationTitle.equals(rawTitle, ignoreCase = true))
+
+        val body = rawBigText?.takeIf { it.isNotEmpty() } ?: rawText
+        if (rawTitle.isEmpty() || MessageNotificationParser.isSummaryOnlyText(body)) {
+            return
+        }
+
+        val person = extractPrimaryPerson(extras)
+        val personName = person?.name?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        val senderName = if (isGroup && !personName.isNullOrEmpty()) {
+            personName
+        } else if (isGroup && rawTitle.contains(":")) {
+            rawTitle.substringAfter(":").trim().ifEmpty { rawTitle }
+        } else {
+            personName ?: rawTitle
+        }
+        val groupTitle = conversationTitle?.takeIf { it.isNotEmpty() }
+            ?: if (isGroup && rawTitle.contains(":")) rawTitle.substringBefore(":").trim() else null
+
+        val extractedPhone = CallNotificationParser.decodeTelUri(person?.uri)
+            ?: CallNotificationParser.extractPhoneNumber(senderName, rawTitle, rawText)
+        val sensitive = MessageNotificationParser.isSensitiveOtpOrBankAlert(body) ||
+            MessageNotificationParser.isSensitiveOtpOrBankAlert(rawTitle)
+
+        app.container.messageEventDispatcher.handleIncomingMessage(
+            ParsedMessageNotification(
+                packageName = pkg,
+                conversationKey = sbn.key ?: "$pkg:$rawTitle",
+                senderName = senderName,
+                groupTitle = groupTitle,
+                isGroup = isGroup,
+                body = body,
+                extractedPhone = extractedPhone,
+                isSensitiveOtpOrBank = sensitive,
+            ),
+        )
     }
 
     private fun extractPendingIntent(extras: android.os.Bundle?, key: String): PendingIntent? {

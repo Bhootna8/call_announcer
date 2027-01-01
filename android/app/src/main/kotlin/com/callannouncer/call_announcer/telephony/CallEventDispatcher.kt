@@ -23,6 +23,7 @@ class CallEventDispatcher(
     private val sessionTracker: CallSessionTracker,
     private val announcementCoordinator: AnnouncementCoordinator,
     private val logger: DiagnosticLogger,
+    private val audioModeProvider: (() -> Int)? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeActions = ConcurrentHashMap<String, NotificationCallActions>()
@@ -90,6 +91,7 @@ class CallEventDispatcher(
     }
 
     fun handleIncoming(event: IncomingCallEvent, extraContext: String = "") {
+        reconcileStaleOffhookIfIdle(event)
         val decision = sessionTracker.onIncomingEvent(event)
         val maskedNum = phoneNormalizer.maskForLog(event.rawNumber)
         val safeTitle = event.displayTitle
@@ -132,6 +134,27 @@ class CallEventDispatcher(
                 )
                 resolveAndAnnounce(s, isSimulated = event.source == CallSource.SIMULATOR)
             }
+        }
+    }
+
+    /**
+     * Self-heals missed CALL_STATE_IDLE callbacks (known OEM quirk on Motorola Android 15/16)
+     * by checking live AudioManager.mode before dropping an incoming call as call-waiting.
+     */
+    private fun reconcileStaleOffhookIfIdle(event: IncomingCallEvent) {
+        if (event.source == CallSource.SIMULATOR) return
+        if (sessionTracker.currentState() != CallLifecycleState.OFFHOOK) return
+        val mode = audioModeProvider?.invoke() ?: return
+        val isActuallyInCall = mode == android.media.AudioManager.MODE_IN_CALL ||
+            mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+        if (!isActuallyInCall) {
+            val (_, endedId) = sessionTracker.onLifecycleStateChanged(CallLifecycleState.IDLE)
+            logger.warn(
+                "Telephony",
+                "Reconciled stale OFFHOOK -> IDLE (audioMode=$mode)",
+                endedId,
+            )
+            activeActions.clear()
         }
     }
 

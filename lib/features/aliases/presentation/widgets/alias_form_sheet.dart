@@ -37,6 +37,7 @@ class _AliasFormSheetState extends ConsumerState<AliasFormSheet> {
   late final TextEditingController _voipNameCtrl;
   late bool _isEnabled;
   late bool _isVip;
+  late bool _readMessages;
   bool _isSaving = false;
   bool _isPicking = false;
   String? _errorText;
@@ -51,6 +52,7 @@ class _AliasFormSheetState extends ConsumerState<AliasFormSheet> {
     _voipNameCtrl = TextEditingController(text: existing?.voipDisplayName ?? '');
     _isEnabled = existing?.isEnabled ?? true;
     _isVip = existing?.isVip ?? false;
+    _readMessages = existing?.readMessages ?? false;
   }
 
   @override
@@ -108,6 +110,7 @@ class _AliasFormSheetState extends ConsumerState<AliasFormSheet> {
         voipDisplayName: voipRaw.isEmpty ? null : voipRaw,
         isEnabled: _isEnabled,
         isVip: _isVip,
+        readMessages: _readMessages,
       );
       await ref.read(aliasesProvider.notifier).upsert(input);
       if (!mounted) return;
@@ -211,6 +214,15 @@ class _AliasFormSheetState extends ConsumerState<AliasFormSheet> {
                 ),
                 value: _isVip,
                 onChanged: (val) => setState(() => _isVip = val),
+              ),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                title: const Text('Read their messages'),
+                subtitle: const Text(
+                  'Used when message announcements are turned on in Voice.',
+                ),
+                value: _readMessages,
+                onChanged: (val) => setState(() => _readMessages = val),
               ),
               const SizedBox(height: 4),
               ExpansionTile(

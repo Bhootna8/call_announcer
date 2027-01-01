@@ -1,6 +1,7 @@
 package com.callannouncer.call_announcer
 
 import android.content.Context
+import android.media.AudioManager
 import com.callannouncer.call_announcer.actions.CallActionExecutor
 import com.callannouncer.call_announcer.audio.AudioController
 import com.callannouncer.call_announcer.audio.BluetoothAudioRouter
@@ -10,6 +11,7 @@ import com.callannouncer.call_announcer.data.AudioSnapshotStore
 import com.callannouncer.call_announcer.data.PhoneNormalizer
 import com.callannouncer.call_announcer.data.SettingsRepository
 import com.callannouncer.call_announcer.logging.DiagnosticLogger
+import com.callannouncer.call_announcer.messaging.MessageEventDispatcher
 import com.callannouncer.call_announcer.pipeline.AnnouncementCoordinator
 import com.callannouncer.call_announcer.speech.SherpaOnnxKwsEngine
 import com.callannouncer.call_announcer.speech.TtsEngine
@@ -60,10 +62,25 @@ class AppContainer(context: Context) {
         )
     }
     val sessionTracker: CallSessionTracker by lazy { CallSessionTracker() }
+    private val audioManager: AudioManager? by lazy {
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+
     val callEventDispatcher: CallEventDispatcher by lazy {
         CallEventDispatcher(
             aliasRepository = aliasRepository,
             phoneNormalizer = phoneNormalizer,
+            sessionTracker = sessionTracker,
+            announcementCoordinator = announcementCoordinator,
+            logger = logger,
+            audioModeProvider = { audioManager?.mode ?: AudioManager.MODE_NORMAL },
+        )
+    }
+    val messageEventDispatcher: MessageEventDispatcher by lazy {
+        MessageEventDispatcher(
+            aliasRepository = aliasRepository,
+            settingsRepository = settingsRepository,
+            audioController = audioController,
             sessionTracker = sessionTracker,
             announcementCoordinator = announcementCoordinator,
             logger = logger,

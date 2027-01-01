@@ -280,6 +280,7 @@ data class AliasRecord (
   val voipDisplayName: String? = null,
   val isEnabled: Boolean,
   val isVip: Boolean,
+  val readMessages: Boolean,
   val updatedAtMs: Long
 )
  {
@@ -294,8 +295,9 @@ data class AliasRecord (
       val voipDisplayName = pigeonVar_list[6] as String?
       val isEnabled = pigeonVar_list[7] as Boolean
       val isVip = pigeonVar_list[8] as Boolean
-      val updatedAtMs = pigeonVar_list[9] as Long
-      return AliasRecord(id, displayName, spokenAlias, rawPhoneNumber, normalizedE164, lastTenDigits, voipDisplayName, isEnabled, isVip, updatedAtMs)
+      val readMessages = pigeonVar_list[9] as Boolean
+      val updatedAtMs = pigeonVar_list[10] as Long
+      return AliasRecord(id, displayName, spokenAlias, rawPhoneNumber, normalizedE164, lastTenDigits, voipDisplayName, isEnabled, isVip, readMessages, updatedAtMs)
     }
   }
   fun toList(): List<Any?> {
@@ -309,6 +311,7 @@ data class AliasRecord (
       voipDisplayName,
       isEnabled,
       isVip,
+      readMessages,
       updatedAtMs,
     )
   }
@@ -320,7 +323,7 @@ data class AliasRecord (
       return true
     }
     val other = other as AliasRecord
-    return CallAnnouncerApiPigeonUtils.deepEquals(this.id, other.id) && CallAnnouncerApiPigeonUtils.deepEquals(this.displayName, other.displayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.spokenAlias, other.spokenAlias) && CallAnnouncerApiPigeonUtils.deepEquals(this.rawPhoneNumber, other.rawPhoneNumber) && CallAnnouncerApiPigeonUtils.deepEquals(this.normalizedE164, other.normalizedE164) && CallAnnouncerApiPigeonUtils.deepEquals(this.lastTenDigits, other.lastTenDigits) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipDisplayName, other.voipDisplayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.isEnabled, other.isEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.isVip, other.isVip) && CallAnnouncerApiPigeonUtils.deepEquals(this.updatedAtMs, other.updatedAtMs)
+    return CallAnnouncerApiPigeonUtils.deepEquals(this.id, other.id) && CallAnnouncerApiPigeonUtils.deepEquals(this.displayName, other.displayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.spokenAlias, other.spokenAlias) && CallAnnouncerApiPigeonUtils.deepEquals(this.rawPhoneNumber, other.rawPhoneNumber) && CallAnnouncerApiPigeonUtils.deepEquals(this.normalizedE164, other.normalizedE164) && CallAnnouncerApiPigeonUtils.deepEquals(this.lastTenDigits, other.lastTenDigits) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipDisplayName, other.voipDisplayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.isEnabled, other.isEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.isVip, other.isVip) && CallAnnouncerApiPigeonUtils.deepEquals(this.readMessages, other.readMessages) && CallAnnouncerApiPigeonUtils.deepEquals(this.updatedAtMs, other.updatedAtMs)
   }
 
   override fun hashCode(): Int {
@@ -334,11 +337,12 @@ data class AliasRecord (
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.voipDisplayName)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.isEnabled)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.isVip)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.readMessages)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.updatedAtMs)
     return result
   }
   override fun toString(): String {
-    return "AliasRecord(id=$id, displayName=$displayName, spokenAlias=$spokenAlias, rawPhoneNumber=$rawPhoneNumber, normalizedE164=$normalizedE164, lastTenDigits=$lastTenDigits, voipDisplayName=$voipDisplayName, isEnabled=$isEnabled, isVip=$isVip, updatedAtMs=$updatedAtMs)"
+    return "AliasRecord(id=$id, displayName=$displayName, spokenAlias=$spokenAlias, rawPhoneNumber=$rawPhoneNumber, normalizedE164=$normalizedE164, lastTenDigits=$lastTenDigits, voipDisplayName=$voipDisplayName, isEnabled=$isEnabled, isVip=$isVip, readMessages=$readMessages, updatedAtMs=$updatedAtMs)"
   }
 }
 
@@ -408,7 +412,8 @@ data class AliasInput (
   val rawPhoneNumber: String,
   val voipDisplayName: String? = null,
   val isEnabled: Boolean,
-  val isVip: Boolean
+  val isVip: Boolean,
+  val readMessages: Boolean
 )
  {
   companion object {
@@ -420,7 +425,8 @@ data class AliasInput (
       val voipDisplayName = pigeonVar_list[4] as String?
       val isEnabled = pigeonVar_list[5] as Boolean
       val isVip = pigeonVar_list[6] as Boolean
-      return AliasInput(id, displayName, spokenAlias, rawPhoneNumber, voipDisplayName, isEnabled, isVip)
+      val readMessages = pigeonVar_list[7] as Boolean
+      return AliasInput(id, displayName, spokenAlias, rawPhoneNumber, voipDisplayName, isEnabled, isVip, readMessages)
     }
   }
   fun toList(): List<Any?> {
@@ -432,6 +438,7 @@ data class AliasInput (
       voipDisplayName,
       isEnabled,
       isVip,
+      readMessages,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -442,7 +449,7 @@ data class AliasInput (
       return true
     }
     val other = other as AliasInput
-    return CallAnnouncerApiPigeonUtils.deepEquals(this.id, other.id) && CallAnnouncerApiPigeonUtils.deepEquals(this.displayName, other.displayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.spokenAlias, other.spokenAlias) && CallAnnouncerApiPigeonUtils.deepEquals(this.rawPhoneNumber, other.rawPhoneNumber) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipDisplayName, other.voipDisplayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.isEnabled, other.isEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.isVip, other.isVip)
+    return CallAnnouncerApiPigeonUtils.deepEquals(this.id, other.id) && CallAnnouncerApiPigeonUtils.deepEquals(this.displayName, other.displayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.spokenAlias, other.spokenAlias) && CallAnnouncerApiPigeonUtils.deepEquals(this.rawPhoneNumber, other.rawPhoneNumber) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipDisplayName, other.voipDisplayName) && CallAnnouncerApiPigeonUtils.deepEquals(this.isEnabled, other.isEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.isVip, other.isVip) && CallAnnouncerApiPigeonUtils.deepEquals(this.readMessages, other.readMessages)
   }
 
   override fun hashCode(): Int {
@@ -454,10 +461,11 @@ data class AliasInput (
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.voipDisplayName)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.isEnabled)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.isVip)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.readMessages)
     return result
   }
   override fun toString(): String {
-    return "AliasInput(id=$id, displayName=$displayName, spokenAlias=$spokenAlias, rawPhoneNumber=$rawPhoneNumber, voipDisplayName=$voipDisplayName, isEnabled=$isEnabled, isVip=$isVip)"
+    return "AliasInput(id=$id, displayName=$displayName, spokenAlias=$spokenAlias, rawPhoneNumber=$rawPhoneNumber, voipDisplayName=$voipDisplayName, isEnabled=$isEnabled, isVip=$isVip, readMessages=$readMessages)"
   }
 }
 
@@ -724,7 +732,23 @@ data class VoiceSettings (
   /** Plays a brief chime right before opening the voice command mic window. */
   val listenChimeEnabled: Boolean,
   /** One of: "full", "last_4", "unknown". */
-  val unsavedNumberMode: String
+  val unsavedNumberMode: String,
+  /** Master switch for optional message notifications announcer (v1.1). */
+  val messageAnnounceEnabled: Boolean,
+  /** True to speak sender + message body; false for sender name only. */
+  val messageReadBody: Boolean,
+  /** True to read messages only when a headset/Bluetooth audio device is connected. */
+  val messageHeadsetOnly: Boolean,
+  /** True to announce messages only from callers with readMessages enabled in Callers. */
+  val messageVipOnly: Boolean,
+  /** True to skip OTPs, verification codes, and banking alert messages. */
+  val messageSkipOtp: Boolean,
+  /** True to ignore group chat notifications. */
+  val messageMuteGroups: Boolean,
+  /** Minimum seconds between spoken announcements from the same sender/conversation. */
+  val messageCooldownSeconds: Long,
+  /** Comma-separated allowed messenger package names (e.g. com.whatsapp,org.telegram.messenger). */
+  val messageAllowedApps: String
 )
  {
   companion object {
@@ -742,7 +766,15 @@ data class VoiceSettings (
       val kwsSensitivity = pigeonVar_list[10] as String
       val listenChimeEnabled = pigeonVar_list[11] as Boolean
       val unsavedNumberMode = pigeonVar_list[12] as String
-      return VoiceSettings(isMasterEnabled, ttsLanguageTag, ttsSpeechRate, respectSilentMode, allowVipInSilent, duckRingtoneEnabled, bluetoothOnly, maxAnnounceLoops, voipEnabled, kwsListenWindowMs, kwsSensitivity, listenChimeEnabled, unsavedNumberMode)
+      val messageAnnounceEnabled = pigeonVar_list[13] as Boolean
+      val messageReadBody = pigeonVar_list[14] as Boolean
+      val messageHeadsetOnly = pigeonVar_list[15] as Boolean
+      val messageVipOnly = pigeonVar_list[16] as Boolean
+      val messageSkipOtp = pigeonVar_list[17] as Boolean
+      val messageMuteGroups = pigeonVar_list[18] as Boolean
+      val messageCooldownSeconds = pigeonVar_list[19] as Long
+      val messageAllowedApps = pigeonVar_list[20] as String
+      return VoiceSettings(isMasterEnabled, ttsLanguageTag, ttsSpeechRate, respectSilentMode, allowVipInSilent, duckRingtoneEnabled, bluetoothOnly, maxAnnounceLoops, voipEnabled, kwsListenWindowMs, kwsSensitivity, listenChimeEnabled, unsavedNumberMode, messageAnnounceEnabled, messageReadBody, messageHeadsetOnly, messageVipOnly, messageSkipOtp, messageMuteGroups, messageCooldownSeconds, messageAllowedApps)
     }
   }
   fun toList(): List<Any?> {
@@ -760,6 +792,14 @@ data class VoiceSettings (
       kwsSensitivity,
       listenChimeEnabled,
       unsavedNumberMode,
+      messageAnnounceEnabled,
+      messageReadBody,
+      messageHeadsetOnly,
+      messageVipOnly,
+      messageSkipOtp,
+      messageMuteGroups,
+      messageCooldownSeconds,
+      messageAllowedApps,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -770,7 +810,7 @@ data class VoiceSettings (
       return true
     }
     val other = other as VoiceSettings
-    return CallAnnouncerApiPigeonUtils.deepEquals(this.isMasterEnabled, other.isMasterEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsLanguageTag, other.ttsLanguageTag) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsSpeechRate, other.ttsSpeechRate) && CallAnnouncerApiPigeonUtils.deepEquals(this.respectSilentMode, other.respectSilentMode) && CallAnnouncerApiPigeonUtils.deepEquals(this.allowVipInSilent, other.allowVipInSilent) && CallAnnouncerApiPigeonUtils.deepEquals(this.duckRingtoneEnabled, other.duckRingtoneEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.bluetoothOnly, other.bluetoothOnly) && CallAnnouncerApiPigeonUtils.deepEquals(this.maxAnnounceLoops, other.maxAnnounceLoops) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipEnabled, other.voipEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsListenWindowMs, other.kwsListenWindowMs) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsSensitivity, other.kwsSensitivity) && CallAnnouncerApiPigeonUtils.deepEquals(this.listenChimeEnabled, other.listenChimeEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.unsavedNumberMode, other.unsavedNumberMode)
+    return CallAnnouncerApiPigeonUtils.deepEquals(this.isMasterEnabled, other.isMasterEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsLanguageTag, other.ttsLanguageTag) && CallAnnouncerApiPigeonUtils.deepEquals(this.ttsSpeechRate, other.ttsSpeechRate) && CallAnnouncerApiPigeonUtils.deepEquals(this.respectSilentMode, other.respectSilentMode) && CallAnnouncerApiPigeonUtils.deepEquals(this.allowVipInSilent, other.allowVipInSilent) && CallAnnouncerApiPigeonUtils.deepEquals(this.duckRingtoneEnabled, other.duckRingtoneEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.bluetoothOnly, other.bluetoothOnly) && CallAnnouncerApiPigeonUtils.deepEquals(this.maxAnnounceLoops, other.maxAnnounceLoops) && CallAnnouncerApiPigeonUtils.deepEquals(this.voipEnabled, other.voipEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsListenWindowMs, other.kwsListenWindowMs) && CallAnnouncerApiPigeonUtils.deepEquals(this.kwsSensitivity, other.kwsSensitivity) && CallAnnouncerApiPigeonUtils.deepEquals(this.listenChimeEnabled, other.listenChimeEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.unsavedNumberMode, other.unsavedNumberMode) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageAnnounceEnabled, other.messageAnnounceEnabled) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageReadBody, other.messageReadBody) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageHeadsetOnly, other.messageHeadsetOnly) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageVipOnly, other.messageVipOnly) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageSkipOtp, other.messageSkipOtp) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageMuteGroups, other.messageMuteGroups) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageCooldownSeconds, other.messageCooldownSeconds) && CallAnnouncerApiPigeonUtils.deepEquals(this.messageAllowedApps, other.messageAllowedApps)
   }
 
   override fun hashCode(): Int {
@@ -788,10 +828,18 @@ data class VoiceSettings (
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.kwsSensitivity)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.listenChimeEnabled)
     result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.unsavedNumberMode)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageAnnounceEnabled)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageReadBody)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageHeadsetOnly)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageVipOnly)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageSkipOtp)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageMuteGroups)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageCooldownSeconds)
+    result = 31 * result + CallAnnouncerApiPigeonUtils.deepHash(this.messageAllowedApps)
     return result
   }
   override fun toString(): String {
-    return "VoiceSettings(isMasterEnabled=$isMasterEnabled, ttsLanguageTag=$ttsLanguageTag, ttsSpeechRate=$ttsSpeechRate, respectSilentMode=$respectSilentMode, allowVipInSilent=$allowVipInSilent, duckRingtoneEnabled=$duckRingtoneEnabled, bluetoothOnly=$bluetoothOnly, maxAnnounceLoops=$maxAnnounceLoops, voipEnabled=$voipEnabled, kwsListenWindowMs=$kwsListenWindowMs, kwsSensitivity=$kwsSensitivity, listenChimeEnabled=$listenChimeEnabled, unsavedNumberMode=$unsavedNumberMode)"
+    return "VoiceSettings(isMasterEnabled=$isMasterEnabled, ttsLanguageTag=$ttsLanguageTag, ttsSpeechRate=$ttsSpeechRate, respectSilentMode=$respectSilentMode, allowVipInSilent=$allowVipInSilent, duckRingtoneEnabled=$duckRingtoneEnabled, bluetoothOnly=$bluetoothOnly, maxAnnounceLoops=$maxAnnounceLoops, voipEnabled=$voipEnabled, kwsListenWindowMs=$kwsListenWindowMs, kwsSensitivity=$kwsSensitivity, listenChimeEnabled=$listenChimeEnabled, unsavedNumberMode=$unsavedNumberMode, messageAnnounceEnabled=$messageAnnounceEnabled, messageReadBody=$messageReadBody, messageHeadsetOnly=$messageHeadsetOnly, messageVipOnly=$messageVipOnly, messageSkipOtp=$messageSkipOtp, messageMuteGroups=$messageMuteGroups, messageCooldownSeconds=$messageCooldownSeconds, messageAllowedApps=$messageAllowedApps)"
   }
 }
 

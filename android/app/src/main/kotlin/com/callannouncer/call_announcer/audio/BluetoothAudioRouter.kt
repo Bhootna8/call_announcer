@@ -99,6 +99,16 @@ class BluetoothAudioRouter(
         // Wired/USB headsets do not need SCO negotiation.
         val isBluetoothSco = device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         if (isBluetoothSco && am.mode != AudioManager.MODE_NORMAL) {
+            // If the OS/Dialer already has SCO active on this headset, reuse it so
+            // SherpaOnnxKwsEngine uses HEADSET mode (with automatic phone-MIC fallback on all-zero PCM).
+            val alreadyOnHeadset = am.communicationDevice?.id == device.id
+            if (alreadyOnHeadset) {
+                logger.info(
+                    "Audio",
+                    "BT SCO already active on ${getConnectedHeadsetName()} (mode=${am.mode}); reusing headset route",
+                )
+                return true
+            }
             logger.info(
                 "Audio",
                 "BT SCO unavailable while another app owns audio mode=${am.mode} -> using phone MIC",
